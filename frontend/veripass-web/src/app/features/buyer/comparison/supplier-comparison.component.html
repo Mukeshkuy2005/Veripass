@@ -695,8 +695,27 @@
     </div>
   </div>
 
+  <!-- 5.5 ERROR / ACCESS DENIED STATE -->
+  <div class="empty-matrix-card vp-card" *ngIf="!isLoading() && errorMessage()" role="alert">
+    <h3 class="empty-matrix-title">
+      {{ errorStatus() === 403 ? 'Access Denied (403)' : (errorStatus() === 404 ? 'Suppliers Not Found (404)' : 'Comparison Service Unavailable') }}
+    </h3>
+    <p class="empty-matrix-sub">{{ errorMessage() }}</p>
+    <div class="empty-actions">
+      <button
+        *ngIf="errorStatus() !== 403 && errorStatus() !== 401"
+        class="btn-empty-primary"
+        (click)="retryComparison()">
+        Retry Comparison
+      </button>
+      <a routerLink="/buyer/suppliers" class="btn-empty-browse">
+        Return to Supplier Directory &rarr;
+      </a>
+    </div>
+  </div>
+
   <!-- 6. EMPTY STATE WHEN 0 SUPPLIERS SELECTED -->
-  <div class="empty-matrix-card vp-card" *ngIf="comparedSuppliers().length === 0">
+  <div class="empty-matrix-card vp-card" *ngIf="!isLoading() && !errorMessage() && comparedSuppliers().length === 0">
     <div class="empty-matrix-icon">
       <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.8">
         <path d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" stroke-linecap="round" stroke-linejoin="round"/>

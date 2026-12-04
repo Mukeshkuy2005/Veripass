@@ -53,6 +53,9 @@ using (var scope = app.Services.CreateScope())
 
         // Ensure Buyer Verification Profiles Schema & Default Profiles
         EnsureBuyerVerificationProfileSchema(dbContext, logger);
+
+        // Ensure Security Verification Tokens Schema
+        EnsureVerificationTokenSchema(dbContext, logger);
     }
     catch (Exception ex)
     {
@@ -164,6 +167,25 @@ public partial class Program
 
                 dbContext.SaveChanges();
                 logger.LogInformation("Platform Administrator account ({Email}) bootstrapped successfully.", adminEmail);
+            }
+            else
+            {
+                var adminOrg = dbContext.Organizations.FirstOrDefault(o => o.Name == "VeriPass Platform Administration")
+                    ?? dbContext.Organizations.FirstOrDefault();
+                var hasAdminMembership = dbContext.OrganizationMembers
+                    .Any(m => m.UserId == adminUser.Id && m.Status == "ACTIVE");
+
+                if (!hasAdminMembership && adminOrg != null)
+                {
+                    dbContext.OrganizationMembers.Add(new OrganizationMember
+                    {
+                        OrganizationId = adminOrg.Id,
+                        UserId = adminUser.Id,
+                        RoleId = adminRole.Id,
+                        Status = "ACTIVE"
+                    });
+                    dbContext.SaveChanges();
+                }
             }
         }
         catch (Exception ex)
@@ -560,12 +582,16 @@ CREATE INDEX IF NOT EXISTS ""IX_verification_cases_Assigned_Status"" ON ""verifi
 
             var defaultScopeJson = "{\"regions\":[\"Uttar Pradesh\",\"Delhi\",\"Haryana\"],\"categories\":[\"GST\",\"PAN\",\"Business Identity\",\"Address\",\"Certifications\"]}";
 
+            var verifierPassword = services.GetService<IConfiguration>()?["Verifier:Password"]
+                ?? Environment.GetEnvironmentVariable("VERIFIER_PASSWORD")
+                ?? "Verifier@VeriPass2026!";
+
             if (verifierUser == null)
             {
                 verifierUser = new User
                 {
                     Email = "verifier@veripass.in",
-                    PasswordHash = passwordHasher.HashPassword("Verifier@VeriPass2026!"),
+                    PasswordHash = passwordHasher.HashPassword(verifierPassword),
                     FirstName = "Rahul",
                     LastName = "Sharma",
                     Status = "ACTIVE",
@@ -590,6 +616,17 @@ CREATE INDEX IF NOT EXISTS ""IX_verification_cases_Assigned_Status"" ON ""verifi
             else
             {
                 bool updated = false;
+                if (!verifierUser.Memberships.Any(m => m.Status == "ACTIVE"))
+                {
+                    dbContext.OrganizationMembers.Add(new OrganizationMember
+                    {
+                        OrganizationId = opsOrg.Id,
+                        UserId = verifierUser.Id,
+                        RoleId = verifierRole.Id,
+                        Status = "ACTIVE"
+                    });
+                    updated = true;
+                }
                 if (string.IsNullOrEmpty(verifierUser.AssignedScopeJson))
                 {
                     verifierUser.AssignedScopeJson = defaultScopeJson;
@@ -900,35 +937,37 @@ CREATE INDEX IF NOT EXISTS ""IX_verification_cases_Assigned_Status"" ON ""verifi
             if (!dbContext.VerificationCases.Any(x => !x.IsDeleted && (x.FinalDecision == VerificationDecision.ESCALATED || x.Status == VerificationStatus.FLAGGED)))
             {
                 var now = DateTime.UtcNow;
-                var bizAxionis = dbContext.Businesses.FirstOrDefault(b => b.LegalName.Contains("Axionis") || b.TradeName.Contains("Axionis")) ?? abcBiz;
-                var escCase1 = new VerificationCase
+                var bizAxionis = dbContext.Businesses.FirstOrDefault(b => b.LegalName.Contains("Axionis") || (b.TradeName != null && b.TradeName.Contains("Axionis"))) ?? abcBiz;
+                if (bizAxionis != null && abcBiz != null)
                 {
-                    BusinessId = bizAxionis.Id,
-                    VerificationType = "MSME",
-                    Status = VerificationStatus.FLAGGED,
-                    FinalDecision = VerificationDecision.ESCALATED,
-                    Priority = "HIGH",
-                    RiskLevel = RiskLevel.HIGH,
-                    EscalatedAt = now.AddMinutes(-55),
-                    AssignedVerifierId = verifierUser.Id,
-                    DecisionReason = "Udyam enterprise classification mismatch requires senior review.",
-                    CreatedAt = now.AddHours(-4)
-                };
-                var escCase2 = new VerificationCase
-                {
-                    BusinessId = abcBiz.Id,
-                    VerificationType = "GST",
-                    Status = VerificationStatus.FLAGGED,
-                    FinalDecision = VerificationDecision.ESCALATED,
-                    Priority = "HIGH",
-                    RiskLevel = RiskLevel.HIGH,
-                    EscalatedAt = now.AddMinutes(-25),
-                    AssignedVerifierId = null,
-                    DecisionReason = "Conflicting GST registration details against CBIC sovereign registry.",
-                    CreatedAt = now.AddHours(-2)
-                };
-                dbContext.VerificationCases.AddRange(escCase1, escCase2);
-                dbContext.SaveChanges();
+                    var escCase1 = new VerificationCase
+                    {
+                        BusinessId = bizAxionis.Id,
+                        VerificationType = "MSME",
+                        Status = VerificationStatus.FLAGGED,
+                        FinalDecision = VerificationDecision.ESCALATED,
+                        Priority = "HIGH",
+                        RiskLevel = RiskLevel.HIGH,
+                        EscalatedAt = now.AddMinutes(-55),
+                        AssignedVerifierId = verifierUser.Id,
+                        DecisionReason = "Udyam enterprise classification mismatch requires senior review.",
+                        CreatedAt = now.AddHours(-4)
+                    };
+                    var escCase2 = new VerificationCase
+                    {
+                        BusinessId = abcBiz.Id,
+                        VerificationType = "GST",
+                        Status = VerificationStatus.FLAGGED,
+                        FinalDecision = VerificationDecision.ESCALATED,
+                        Priority = "HIGH",
+                        RiskLevel = RiskLevel.HIGH,
+                        EscalatedAt = now.AddMinutes(-25),
+                        AssignedVerifierId = null,
+                        DecisionReason = "Conflicting GST registration details against CBIC sovereign registry.",
+                        CreatedAt = now.AddHours(-2)
+                    };
+                    dbContext.VerificationCases.AddRange(escCase1, escCase2);
+                    dbContext.SaveChanges();
 
                 dbContext.AuditLogs.Add(new AuditLog
                 {
@@ -958,6 +997,7 @@ CREATE INDEX IF NOT EXISTS ""IX_verification_cases_Assigned_Status"" ON ""verifi
                 });
                 dbContext.SaveChanges();
                 logger.LogInformation("Seeded 2 real compliance escalated cases.");
+                }
             }
         }
         catch (Exception ex)
@@ -1174,6 +1214,38 @@ CREATE INDEX IF NOT EXISTS ""IX_trust_score_snapshots_BuyerId_SupplierId"" ON ""
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to ensure buyer verification profile schema.");
+        }
+    }
+
+    private static void EnsureVerificationTokenSchema(ApplicationDbContext dbContext, ILogger logger)
+    {
+        try
+        {
+            if (!dbContext.Database.IsRelational()) return;
+
+            var ddl = @"
+CREATE TABLE IF NOT EXISTS ""security_verification_tokens"" (
+    ""Id"" uuid NOT NULL PRIMARY KEY,
+    ""UserId"" uuid NULL REFERENCES ""users""(""Id"") ON DELETE CASCADE,
+    ""Identifier"" character varying(256) NOT NULL,
+    ""Purpose"" character varying(50) NOT NULL,
+    ""TokenHash"" character varying(256) NOT NULL,
+    ""SessionTicketHash"" character varying(256) NULL,
+    ""ExpiresAt"" timestamp with time zone NOT NULL,
+    ""AttemptCount"" integer NOT NULL DEFAULT 0,
+    ""MaxAttempts"" integer NOT NULL DEFAULT 5,
+    ""ConsumedAt"" timestamp with time zone NULL,
+    ""CreatedByIp"" character varying(64) NULL,
+    ""CreatedAt"" timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS ""IX_security_verification_tokens_Identifier_Purpose"" ON ""security_verification_tokens"" (""Identifier"", ""Purpose"");
+CREATE INDEX IF NOT EXISTS ""IX_security_verification_tokens_TokenHash"" ON ""security_verification_tokens"" (""TokenHash"");
+";
+            dbContext.Database.ExecuteSqlRaw(ddl);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to ensure security verification tokens schema.");
         }
     }
 }

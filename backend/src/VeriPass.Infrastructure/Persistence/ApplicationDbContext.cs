@@ -25,6 +25,7 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext, IUnitOfWor
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<VerificationToken> VerificationTokens => Set<VerificationToken>();
     public DbSet<Business> Businesses => Set<Business>();
     public DbSet<BusinessAddress> BusinessAddresses => Set<BusinessAddress>();
     public DbSet<Director> Directors => Set<Director>();

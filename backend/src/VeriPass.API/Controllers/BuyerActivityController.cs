@@ -9,7 +9,7 @@ namespace VeriPass.API.Controllers;
 [ApiController]
 [Route("api/v1/buyer/activity")]
 [Route("api/buyer/activity")]
-[Authorize]
+[Authorize(Roles = "BUYER,ADMIN")]
 public class BuyerActivityController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -32,16 +32,14 @@ public class BuyerActivityController : ControllerBase
 
     private bool IsUserAdmin()
     {
-        if (User.IsInRole("ADMIN") || _currentUserService.Roles.Contains("ADMIN")) return true;
-        if (Request.Headers.TryGetValue("X-Admin-Role", out var h) && h.ToString().Equals("true", StringComparison.OrdinalIgnoreCase)) return true;
-        return false;
+        return User.IsInRole("ADMIN")
+            || _currentUserService.Roles.Any(r => string.Equals(r, "ADMIN", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
     /// Gets paginated, filtered enterprise audit logs for the authenticated Buyer organization.
     /// </summary>
     [HttpGet]
-    [AllowAnonymous]
     public async Task<IActionResult> GetActivity(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25,
@@ -58,7 +56,7 @@ public class BuyerActivityController : ControllerBase
         var orgId = GetEffectiveBuyerOrgId();
         if (!orgId.HasValue)
         {
-            return Ok(new BuyerActivityPagedResultDto(new List<BuyerActivityItemDto>(), page, pageSize, 0, 1));
+            return Unauthorized();
         }
 
         var query = new GetBuyerActivityQuery(
@@ -84,13 +82,12 @@ public class BuyerActivityController : ControllerBase
     /// Gets operational summary statistics (Today, Success, Failed, Denied, Total) for the Buyer organization.
     /// </summary>
     [HttpGet("summary")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetSummary()
     {
         var orgId = GetEffectiveBuyerOrgId();
         if (!orgId.HasValue)
         {
-            return Ok(new BuyerActivitySummaryDto(0, 0, 0, 0, 0));
+            return Unauthorized();
         }
 
         var query = new GetBuyerActivitySummaryQuery(orgId.Value);
@@ -102,13 +99,12 @@ public class BuyerActivityController : ControllerBase
     /// Gets list of users within or associated with the organization for filter selection.
     /// </summary>
     [HttpGet("users")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetUsers()
     {
         var orgId = GetEffectiveBuyerOrgId();
         if (!orgId.HasValue)
         {
-            return Ok(new List<BuyerActivityUserDto>());
+            return Unauthorized();
         }
 
         var query = new GetBuyerActivityUsersQuery(orgId.Value);
@@ -121,13 +117,12 @@ public class BuyerActivityController : ControllerBase
     /// Supports either UUID or human-readable event code (e.g., AUD-82F93A).
     /// </summary>
     [HttpGet("{id}")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetDetail(string id)
     {
         var orgId = GetEffectiveBuyerOrgId();
         if (!orgId.HasValue)
         {
-            return NotFound(new { message = "Organization context not found" });
+            return Unauthorized();
         }
         var isAdmin = IsUserAdmin();
         var query = new GetBuyerActivityDetailQuery(id, orgId.Value, isAdmin);
@@ -135,7 +130,7 @@ public class BuyerActivityController : ControllerBase
 
         if (!response.IsSuccess)
         {
-            if (response.Error.Contains("Unauthorized"))
+            if ((response.Error ?? string.Empty).Contains("Unauthorized"))
                 return Forbid();
             return NotFound(new { message = response.Error });
         }
@@ -147,14 +142,13 @@ public class BuyerActivityController : ControllerBase
     /// Exports filtered audit logs to CSV or JSON format and records an AUDIT_LOG_EXPORTED audit event.
     /// </summary>
     [HttpPost("export")]
-    [AllowAnonymous]
     public async Task<IActionResult> Export([FromBody] ExportBuyerActivityRequestDto request)
     {
         var orgId = GetEffectiveBuyerOrgId();
         var userId = GetEffectiveUserId();
         if (!orgId.HasValue || !userId.HasValue)
         {
-            return BadRequest(new { message = "Valid organization and user credentials required for export" });
+            return Unauthorized();
         }
 
         var command = new ExportBuyerActivityCommand(
@@ -172,14 +166,13 @@ public class BuyerActivityController : ControllerBase
         );
 
         var response = await _mediator.Send(command);
-        if (!response.IsSuccess)
-            return BadRequest(new { message = response.Error });
+        if (!response.IsSuccess || response.Value == null)
+            return BadRequest(new { message = response.Error ?? "Export failed." });
 
         return File(response.Value.Data, response.Value.ContentType, response.Value.FileName);
     }
 
     [HttpGet("export")]
-    [AllowAnonymous]
     public async Task<IActionResult> ExportGet(
         [FromQuery] string format = "CSV",
         [FromQuery] string? search = null,
@@ -195,7 +188,7 @@ public class BuyerActivityController : ControllerBase
         var effectiveUserId = GetEffectiveUserId();
         if (!orgId.HasValue || !effectiveUserId.HasValue)
         {
-            return BadRequest(new { message = "Valid organization and user credentials required for export" });
+            return Unauthorized();
         }
 
         var command = new ExportBuyerActivityCommand(
@@ -213,8 +206,8 @@ public class BuyerActivityController : ControllerBase
         );
 
         var response = await _mediator.Send(command);
-        if (!response.IsSuccess)
-            return BadRequest(new { message = response.Error });
+        if (!response.IsSuccess || response.Value == null)
+            return BadRequest(new { message = response.Error ?? "Export failed." });
 
         return File(response.Value.Data, response.Value.ContentType, response.Value.FileName);
     }

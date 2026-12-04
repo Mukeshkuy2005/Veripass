@@ -1,26 +1,31 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using VeriPass.Application.Common.Interfaces;
 using VeriPass.Application.Verification;
 
 namespace VeriPass.API.Controllers;
 
 [ApiController]
 [Route("api/v1/[controller]")]
-[AllowAnonymous]
+[Authorize]
 public class VerificationsController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly IResourceAuthorizationService _authz;
 
-    public VerificationsController(IMediator mediator)
+    public VerificationsController(IMediator mediator, IResourceAuthorizationService authz)
     {
         _mediator = mediator;
+        _authz = authz;
     }
 
     // Supplier Endpoints
     [HttpGet("/api/v1/businesses/{businessId:guid}/verification")]
     public async Task<IActionResult> GetBusinessVerification(Guid businessId)
     {
+        if (!await _authz.CanAccessBusinessAsync(businessId, allowVerifierRead: true, cancellationToken: HttpContext.RequestAborted))
+            return Forbid();
         var result = await _mediator.Send(new GetBusinessVerificationOverviewQuery(businessId));
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });
     }
@@ -28,6 +33,8 @@ public class VerificationsController : ControllerBase
     [HttpGet("/api/v1/businesses/{businessId:guid}/verification/history")]
     public async Task<IActionResult> GetBusinessVerificationHistory(Guid businessId)
     {
+        if (!await _authz.CanAccessBusinessAsync(businessId, allowVerifierRead: true, cancellationToken: HttpContext.RequestAborted))
+            return Forbid();
         var result = await _mediator.Send(new GetBusinessVerificationHistoryQuery(businessId));
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });
     }
@@ -35,6 +42,8 @@ public class VerificationsController : ControllerBase
     [HttpPost("/api/v1/businesses/{businessId:guid}/verification/reverify")]
     public async Task<IActionResult> ReverifyBusiness(Guid businessId, [FromBody] ReverifyRequest? request)
     {
+        if (!await _authz.CanAccessBusinessAsync(businessId, allowVerifierRead: false, cancellationToken: HttpContext.RequestAborted))
+            return Forbid();
         var result = await _mediator.Send(new ReverifyBusinessCommand(businessId, request?.Reason));
         return result.IsSuccess ? Ok(new { caseId = result.Value }) : BadRequest(new { message = result.Error });
     }
@@ -43,7 +52,7 @@ public class VerificationsController : ControllerBase
     [HttpGet("queue")]
     [HttpGet("/api/verifier/queue")]
     [HttpGet("/api/v1/verifier/queue")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> GetQueue(
         [FromQuery] string? scope = "all",
         [FromQuery] string? search = null,
@@ -85,7 +94,7 @@ public class VerificationsController : ControllerBase
     [HttpGet("queue/summary")]
     [HttpGet("/api/verifier/queue/summary")]
     [HttpGet("/api/v1/verifier/queue/summary")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> GetQueueSummary()
     {
         var result = await _mediator.Send(new GetVerificationQueueSummaryQuery());
@@ -95,7 +104,7 @@ public class VerificationsController : ControllerBase
     [HttpGet("{id}")]
     [HttpGet("/api/verifier/cases/{id}")]
     [HttpGet("/api/v1/verifier/cases/{id}")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> GetCase(string id)
     {
         var result = await _mediator.Send(new GetVerificationCaseQuery(id));
@@ -103,7 +112,7 @@ public class VerificationsController : ControllerBase
     }
 
     [HttpPost]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> CreateCase([FromBody] CreateVerificationCaseCommand command)
     {
         var result = await _mediator.Send(command);
@@ -114,7 +123,7 @@ public class VerificationsController : ControllerBase
     {
         if (Guid.TryParse(id, out var guid)) return guid;
         var q = await _mediator.Send(new GetVerificationCaseQuery(id));
-        return q.IsSuccess ? q.Value.CaseId : null;
+        return q.IsSuccess && q.Value != null ? q.Value.CaseId : null;
     }
 
     [HttpPost("{id}/start")]
@@ -123,7 +132,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("/api/verifier/cases/{id}/start-review")]
     [HttpPost("/api/v1/verifier/cases/{id}/start")]
     [HttpPost("/api/v1/verifier/cases/{id}/start-review")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> StartVerification(string id, [FromBody] StartReviewRequest? request = null)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -135,7 +144,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("{id}/claim")]
     [HttpPost("/api/verifier/cases/{id}/claim")]
     [HttpPost("/api/v1/verifier/cases/{id}/claim")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> ClaimCase(string id, [FromBody] StartReviewRequest? request = null)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -147,7 +156,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("{id}/verify-source")]
     [HttpPost("/api/verifier/cases/{id}/verify-source")]
     [HttpPost("/api/v1/verifier/cases/{id}/verify-source")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> VerifySource(string id)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -159,7 +168,7 @@ public class VerificationsController : ControllerBase
     [HttpGet("{id}/history")]
     [HttpGet("/api/verifier/cases/{id}/history")]
     [HttpGet("/api/v1/verifier/cases/{id}/history")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> GetCaseHistory(string id)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -171,7 +180,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("{id}/approve")]
     [HttpPost("/api/verifier/cases/{id}/approve")]
     [HttpPost("/api/v1/verifier/cases/{id}/approve")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> Approve(string id, [FromBody] ApproveRequest? request)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -184,7 +193,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("{id}/documents/{documentId}/approve")]
     [HttpPost("/api/verifier/cases/{id}/documents/{documentId}/approve")]
     [HttpPost("/api/v1/verifier/cases/{id}/documents/{documentId}/approve")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> ApproveCaseDocument(string id, string documentId, [FromBody] ApproveRequest? request = null)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -198,7 +207,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("{id}/reject")]
     [HttpPost("/api/verifier/cases/{id}/reject")]
     [HttpPost("/api/v1/verifier/cases/{id}/reject")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> Reject(string id, [FromBody] RejectRequest request)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -211,7 +220,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("{id}/request-information")]
     [HttpPost("/api/verifier/cases/{id}/request-information")]
     [HttpPost("/api/v1/verifier/cases/{id}/request-information")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> RequestInformation(string id, [FromBody] RequestInfoRequest request)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -225,7 +234,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("{id}/escalate")]
     [HttpPost("/api/verifier/cases/{id}/escalate")]
     [HttpPost("/api/v1/verifier/cases/{id}/escalate")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> Escalate(string id, [FromBody] EscalateRequest request)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -237,7 +246,7 @@ public class VerificationsController : ControllerBase
     }
 
     [HttpGet("{id}/checks")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> GetChecks(string id)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -247,7 +256,7 @@ public class VerificationsController : ControllerBase
     }
 
     [HttpGet("{id}/evidence")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> GetEvidence(string id)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -259,11 +268,12 @@ public class VerificationsController : ControllerBase
     [HttpGet("{id}/risk")]
     [HttpGet("/api/verifier/cases/{id}/risk")]
     [HttpGet("/api/v1/verifier/cases/{id}/risk")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> GetCaseRisk(string id)
     {
         var caseResult = await _mediator.Send(new GetVerificationCaseQuery(id));
-        if (!caseResult.IsSuccess) return NotFound(new { message = caseResult.Error });
+        if (!caseResult.IsSuccess || caseResult.Value == null)
+            return NotFound(new { message = caseResult.Error ?? "Verification case not found." });
         var c = caseResult.Value;
 
         var trustScore = c.TrustScore ?? (c.RiskAssessment?.Score ?? 72);
@@ -320,7 +330,7 @@ public class VerificationsController : ControllerBase
     [HttpGet("history")]
     [HttpGet("/api/verifier/history")]
     [HttpGet("/api/v1/verifier/history")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> GetVerificationHistory(
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
@@ -354,7 +364,7 @@ public class VerificationsController : ControllerBase
     [HttpGet("history/filters")]
     [HttpGet("/api/verifier/history/filters")]
     [HttpGet("/api/v1/verifier/history/filters")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> GetVerificationHistoryFilters()
     {
         var result = await _mediator.Send(new GetVerifierHistoryFilterOptionsQuery());
@@ -364,7 +374,7 @@ public class VerificationsController : ControllerBase
     [HttpGet("history/{eventId}")]
     [HttpGet("/api/verifier/history/{eventId}")]
     [HttpGet("/api/v1/verifier/history/{eventId}")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> GetVerificationHistoryDetail(string eventId)
     {
         var result = await _mediator.Send(new GetVerifierHistoryEventDetailQuery(eventId));
@@ -379,7 +389,7 @@ public class VerificationsController : ControllerBase
     [HttpGet("{id}/documents/{documentId}/review")]
     [HttpGet("/api/verifier/cases/{id}/documents/{documentId}/review")]
     [HttpGet("/api/v1/verifier/cases/{id}/documents/{documentId}/review")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> GetDocumentReview(
         string id,
         [FromRoute] Guid? documentId = null,
@@ -389,11 +399,11 @@ public class VerificationsController : ControllerBase
     {
         var targetDocId = documentId ?? qDocId ?? docId;
         var result = await _mediator.Send(new GetDocumentReviewQuery(id, targetDocId, version));
-        if (!result.IsSuccess)
+        if (!result.IsSuccess || result.Value == null)
         {
-            if (result.Error.Contains("Access Denied", StringComparison.OrdinalIgnoreCase))
+            if ((result.Error ?? string.Empty).Contains("Access Denied", StringComparison.OrdinalIgnoreCase))
                 return StatusCode(403, new { message = result.Error });
-            return NotFound(new { message = result.Error });
+            return NotFound(new { message = result.Error ?? "Document review not found." });
         }
         return Ok(result.Value);
     }
@@ -404,7 +414,7 @@ public class VerificationsController : ControllerBase
     [HttpGet("{id}/documents/{documentId}/download")]
     [HttpGet("/api/verifier/cases/{id}/documents/{documentId}/download")]
     [HttpGet("/api/v1/verifier/cases/{id}/documents/{documentId}/download")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> DownloadDocument(
         string id,
         [FromRoute] Guid? documentId = null,
@@ -414,11 +424,11 @@ public class VerificationsController : ControllerBase
     {
         var targetDocId = documentId ?? qDocId ?? docId;
         var result = await _mediator.Send(new GetDocumentContentQuery(id, targetDocId, version, IsDownload: true));
-        if (!result.IsSuccess)
+        if (!result.IsSuccess || result.Value == null)
         {
-            if (result.Error.Contains("Access Denied", StringComparison.OrdinalIgnoreCase))
+            if ((result.Error ?? string.Empty).Contains("Access Denied", StringComparison.OrdinalIgnoreCase))
                 return StatusCode(403, new { message = result.Error });
-            return NotFound(new { message = result.Error });
+            return NotFound(new { message = result.Error ?? "Document content not found." });
         }
 
         return File(result.Value.Stream, result.Value.ContentType, result.Value.FileName);
@@ -430,7 +440,7 @@ public class VerificationsController : ControllerBase
     [HttpGet("{id}/documents/{documentId}/content")]
     [HttpGet("/api/verifier/cases/{id}/documents/{documentId}/content")]
     [HttpGet("/api/v1/verifier/cases/{id}/documents/{documentId}/content")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> StreamDocumentContent(
         string id,
         [FromRoute] Guid? documentId = null,
@@ -440,11 +450,11 @@ public class VerificationsController : ControllerBase
     {
         var targetDocId = documentId ?? qDocId ?? docId;
         var result = await _mediator.Send(new GetDocumentContentQuery(id, targetDocId, version, IsDownload: false));
-        if (!result.IsSuccess)
+        if (!result.IsSuccess || result.Value == null)
         {
-            if (result.Error.Contains("Access Denied", StringComparison.OrdinalIgnoreCase))
+            if ((result.Error ?? string.Empty).Contains("Access Denied", StringComparison.OrdinalIgnoreCase))
                 return StatusCode(403, new { message = result.Error });
-            return NotFound(new { message = result.Error });
+            return NotFound(new { message = result.Error ?? "Document content not found." });
         }
 
         return File(result.Value.Stream, result.Value.ContentType);
@@ -456,7 +466,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("{id}/documents/{documentId}/ocr")]
     [HttpPost("/api/verifier/cases/{id}/documents/{documentId}/ocr")]
     [HttpPost("/api/v1/verifier/cases/{id}/documents/{documentId}/ocr")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> ReprocessOcr(
         string id,
         [FromRoute] Guid? documentId = null,
@@ -467,14 +477,15 @@ public class VerificationsController : ControllerBase
         if (targetDocId == null)
         {
             var review = await _mediator.Send(new GetDocumentReviewQuery(id));
-            if (!review.IsSuccess) return NotFound(new { message = review.Error });
+            if (!review.IsSuccess || review.Value?.Document == null)
+                return NotFound(new { message = review.Error ?? "Document review not found." });
             targetDocId = review.Value.Document.Id;
         }
 
         var result = await _mediator.Send(new ReprocessDocumentOcrCommand(id, targetDocId.Value));
         if (!result.IsSuccess)
         {
-            if (result.Error.Contains("Access Denied", StringComparison.OrdinalIgnoreCase))
+            if ((result.Error ?? string.Empty).Contains("Access Denied", StringComparison.OrdinalIgnoreCase))
                 return StatusCode(403, new { message = result.Error });
             return BadRequest(new { message = result.Error });
         }
@@ -488,7 +499,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("{id}/documents/{documentId}/validate")]
     [HttpPost("/api/verifier/cases/{id}/documents/{documentId}/validate")]
     [HttpPost("/api/v1/verifier/cases/{id}/documents/{documentId}/validate")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> ValidateDocumentIntegrity(
         string id,
         [FromRoute] Guid? documentId = null,
@@ -499,14 +510,15 @@ public class VerificationsController : ControllerBase
         if (targetDocId == null)
         {
             var review = await _mediator.Send(new GetDocumentReviewQuery(id));
-            if (!review.IsSuccess) return NotFound(new { message = review.Error });
+            if (!review.IsSuccess || review.Value?.Document == null)
+                return NotFound(new { message = review.Error ?? "Document review not found." });
             targetDocId = review.Value.Document.Id;
         }
 
         var result = await _mediator.Send(new VerifyDocumentIntegrityCommand(id, targetDocId.Value));
         if (!result.IsSuccess)
         {
-            if (result.Error.Contains("Access Denied", StringComparison.OrdinalIgnoreCase))
+            if ((result.Error ?? string.Empty).Contains("Access Denied", StringComparison.OrdinalIgnoreCase))
                 return StatusCode(403, new { message = result.Error });
             return BadRequest(new { message = result.Error });
         }
@@ -519,7 +531,7 @@ public class VerificationsController : ControllerBase
     [HttpGet("escalated")]
     [HttpGet("/api/verifier/escalated")]
     [HttpGet("/api/v1/verifier/escalated")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> GetEscalatedCases(
         [FromQuery] string? view = "all",
         [FromQuery] string? search = null,
@@ -557,7 +569,7 @@ public class VerificationsController : ControllerBase
     [HttpGet("escalated/{id}")]
     [HttpGet("/api/verifier/escalated/{id}")]
     [HttpGet("/api/v1/verifier/escalated/{id}")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> GetEscalationDetail(string id)
     {
         var result = await _mediator.Send(new GetEscalationDetailQuery(id));
@@ -567,7 +579,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("escalated/{id}/claim")]
     [HttpPost("/api/verifier/escalated/{id}/claim")]
     [HttpPost("/api/v1/verifier/escalated/{id}/claim")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> ClaimEscalatedCase(string id, [FromBody] StartReviewRequest? request = null)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -579,7 +591,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("escalated/{id}/approve")]
     [HttpPost("/api/verifier/escalated/{id}/approve")]
     [HttpPost("/api/v1/verifier/escalated/{id}/approve")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> ApproveEscalatedCase(string id, [FromBody] ApproveRequest? request = null)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -592,7 +604,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("escalated/{id}/reject")]
     [HttpPost("/api/verifier/escalated/{id}/reject")]
     [HttpPost("/api/v1/verifier/escalated/{id}/reject")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> RejectEscalatedCase(string id, [FromBody] RejectRequest request)
     {
         var caseId = await ResolveCaseGuidAsync(id);
@@ -605,7 +617,7 @@ public class VerificationsController : ControllerBase
     [HttpPost("escalated/{id}/return")]
     [HttpPost("/api/verifier/escalated/{id}/return")]
     [HttpPost("/api/v1/verifier/escalated/{id}/return")]
-    [AllowAnonymous]
+    [Authorize(Roles = "VERIFIER,ADMIN")]
     public async Task<IActionResult> ReturnEscalatedCase(string id, [FromBody] ReturnCaseRequest request)
     {
         var caseId = await ResolveCaseGuidAsync(id);

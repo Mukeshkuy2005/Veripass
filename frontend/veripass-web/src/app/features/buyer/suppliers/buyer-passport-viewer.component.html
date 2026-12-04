@@ -1,3 +1,17 @@
+<div class="passport-viewer-page vp-card" *ngIf="isLoading() && !supplier()" style="padding: 32px; text-align: center;">
+  <h3>Loading Supplier Passport...</h3>
+  <p>Verifying access and retrieving statutory dossier.</p>
+</div>
+
+<div class="passport-viewer-page vp-card" *ngIf="!isLoading() && !supplier() && errorMessage()" role="alert" style="padding: 32px; text-align: center;">
+  <h3>{{ errorStatus() === 403 ? 'Access Denied (403)' : (errorStatus() === 404 ? 'Passport Not Found (404)' : 'Passport Unavailable') }}</h3>
+  <p>{{ errorMessage() }}</p>
+  <div style="display: flex; gap: 12px; justify-content: center; margin-top: 16px;">
+    <button *ngIf="errorStatus() !== 403 && errorStatus() !== 404 && errorStatus() !== 401" type="button" class="btn-primary" (click)="retryLoad()">Retry</button>
+    <a routerLink="/buyer/suppliers" class="btn-subtle">Return to Supplier Directory &rarr;</a>
+  </div>
+</div>
+
 <div class="passport-viewer-page" *ngIf="supplier() as s">
   <!-- BREADCRUMB & HEADER -->
   <div class="viewer-header vp-card">

@@ -1,0 +1,120 @@
+========================================================================
+VeriPass Backend - Sanctioned Commands & Runtime Troubleshooting Guide
+========================================================================
+
+CURRENT HOST BLOCKER (WHY `dotnet run` / `dotnet watch run` FAILS HERE)
+------------------------------------------------------------------------
+1. Windows Application Control Policy (Error 0x800711C7):
+   Host Application Control (Smart App Control / WDAC) blocks loading the
+   unsigned local assembly:
+     D:\Veripass\backend\src\VeriPass.API\bin\Debug\net8.0\VeriPass.API.dll
+2. .NET Runtime Version Mismatch:
+   VeriPass projects target net8.0, while only .NET SDK 10.0.403 / runtime
+   10.0.14 is currently installed on this machine.
+
+Note: Docker Desktop is installed at C:\Program Files\Docker\Docker,
+but WSL 2 / Virtual Machine Platform is not yet enabled on this host
+(Docker Desktop reports: "Virtual Machine Platform not enabled"), and
+only .NET 10 SDK is installed natively. Enable WSL 2 below (Option 1)
+before running Docker Compose.
+
+
+========================================================================
+OPTION 1: Run via Docker Compose (Recommended on WDAC-restricted Windows)
+========================================================================
+One-time setup (if Docker Desktop shows "Virtual Machine Platform is not enabled"):
+  1. Open PowerShell **as Administrator** (Right-click Start -> Terminal (Admin) / PowerShell (Admin)) and run:
+       Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform
+       wsl --install --no-distribution
+  2. Restart Windows so Virtual Machine Platform and WSL 2 take effect
+     (restarting only Docker Desktop is not enough).
+
+In PowerShell after reboot (or after installing Docker Desktop):
+  1. Refresh PATH if `docker` is not recognized in an already-open shell
+     (or just open a new PowerShell window):
+       $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+  2. Start Docker Desktop and wait until the engine is running:
+       Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"
+       docker info
+  3. Note: Host port 5433 is mapped for veripass-db in docker-compose.yml
+     so it does not conflict with local PostgreSQL running on port 5432.
+
+Start PostgreSQL + VeriPass Backend API (exposed on http://localhost:5000):
+  cd D:\Veripass
+  docker compose up --build veripass-api veripass-db
+
+  (If `docker` is still not on PATH, invoke it directly:)
+  & "C:\Program Files\Docker\Docker\resources\bin\docker.exe" compose up --build veripass-api veripass-db
+
+Swagger UI:
+  http://localhost:5000/swagger
+
+
+========================================================================
+OPTION 2: Run via WSL2 Ubuntu (.NET 8 SDK on Linux)
+========================================================================
+Prerequisites:
+  1. In an elevated PowerShell window:
+       wsl --install
+  2. Inside the Ubuntu WSL shell, install .NET 8 SDK (and ensure PostgreSQL
+     is running on localhost:5432 or reachable from WSL).
+
+Run the backend from Ubuntu WSL:
+  cd /mnt/d/Veripass/backend/src/VeriPass.API
+  dotnet restore
+  dotnet watch run
+
+Swagger UI:
+  http://localhost:5000/swagger
+
+
+========================================================================
+OPTION 3: Run Natively on Windows (When Application Control & .NET 8 Allow)
+========================================================================
+Prerequisites:
+  1. PostgreSQL running on localhost:5432 (database: veripass_db).
+     (Check PostgreSQL connection string in
+      D:\Veripass\backend\src\VeriPass.API\appsettings.json)
+  2. Install .NET 8.0 SDK / ASP.NET Core 8.0 Runtime (or use
+     $env:DOTNET_ROLL_FORWARD = "Major" if only .NET 10 is installed).
+  3. Ensure compiled VeriPass assemblies are signed with a trusted
+     certificate or explicitly permitted by your Windows Application
+     Control policy (contact your system administrator / Windows Security
+     settings; do not leave machines unprotected).
+
+Build backend solution:
+  cd D:\Veripass
+  dotnet build backend\VeriPass.slnx --no-restore -m:1 --disable-build-servers
+
+Run backend API (standard):
+  cd D:\Veripass\backend\src\VeriPass.API
+  $env:ASPNETCORE_ENVIRONMENT = "Development"
+  $env:DOTNET_ROLL_FORWARD = "Major"
+  dotnet run --launch-profile http
+
+Run backend API (with hot reload):
+  cd D:\Veripass\backend\src\VeriPass.API
+  $env:ASPNETCORE_ENVIRONMENT = "Development"
+  $env:DOTNET_ROLL_FORWARD = "Major"
+  dotnet watch run --launch-profile http
+
+Swagger UI / Endpoints:
+  http://localhost:5000/swagger
+  http://localhost:5000/api/v1/public/passports/sample-id/qr
+
+
+========================================================================
+VERIFICATION TEST COMMANDS (On Permitted .NET 8 / CI Runner)
+========================================================================
+  cd D:\Veripass
+  $env:VERIPASS_POSTGRES_CONNECTION = "Host=localhost;Port=5432;Database=veripass_db;Username=postgres;Password=<your_postgres_password>"
+
+  # 1. Domain authorization tests
+  dotnet test backend\tests\VeriPass.API.FunctionalTests\VeriPass.API.FunctionalTests.csproj --no-build --filter "FullyQualifiedName~DomainAuthorizationTests"
+
+  # 2. PostgreSQL integration tests
+  dotnet test backend\tests\VeriPass.API.FunctionalTests\VeriPass.API.FunctionalTests.csproj --no-build --filter "FullyQualifiedName~PostgresAuthIntegrationTests"
+
+  # 3. Full backend suite
+  dotnet test backend\VeriPass.slnx --no-build
+

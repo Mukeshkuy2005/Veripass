@@ -166,21 +166,37 @@ public class AuthCommandTests
     }
 
     [Fact]
-    public async Task VerifyEmail_ShouldMarkUserAsVerified()
+    public async Task VerifyEmail_ShouldRejectUnknownToken_AndVerifyWithValidToken()
     {
         using var context = CreateDbContext();
         var user = new User
         {
+            Id = Guid.NewGuid(),
             Email = "unverified@vendor.in",
             FirstName = "Vijay",
             LastName = "Verma",
             EmailVerified = false
         };
         context.Users.Add(user);
+
+        var rawToken = "valid-email-verify-token-xyz";
+        var tokenHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(rawToken)));
+        context.VerificationTokens.Add(new VerificationToken
+        {
+            UserId = user.Id,
+            Identifier = "unverified@vendor.in",
+            Purpose = "EMAIL_VERIFY",
+            TokenHash = tokenHash,
+            ExpiresAt = DateTime.UtcNow.AddHours(24),
+            MaxAttempts = 5
+        });
         await context.SaveChangesAsync();
 
         var handler = new VerifyEmailCommandHandler(context);
-        var result = await handler.Handle(new VerifyEmailCommand("unverified@vendor.in", "any-token"), CancellationToken.None);
+        var badResult = await handler.Handle(new VerifyEmailCommand("unverified@vendor.in", "any-token"), CancellationToken.None);
+        badResult.IsSuccess.Should().BeFalse();
+
+        var result = await handler.Handle(new VerifyEmailCommand("unverified@vendor.in", rawToken), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         var updated = await context.Users.FirstAsync(u => u.Email == "unverified@vendor.in");

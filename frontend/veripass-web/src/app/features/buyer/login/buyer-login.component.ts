@@ -21,6 +21,9 @@ export class BuyerLoginComponent {
   loading = signal(false);
   showPassword = signal(false);
   errorMessage = signal<string | null>(null);
+  mfaRequired = signal(false);
+  mfaTicket?: string;
+  mfaCode = '';
 
   togglePassword(): void {
     this.showPassword.update(v => !v);
@@ -35,13 +38,47 @@ export class BuyerLoginComponent {
       email: this.email.trim(),
       password: this.password
     }).subscribe({
-      next: () => {
+      next: (res) => {
         this.loading.set(false);
+        if (res.requiresMfa) {
+          this.mfaRequired.set(true);
+          this.mfaTicket = res.mfaTicket;
+          return;
+        }
+        if (res.mustChangePassword) {
+          this.router.navigate(['/auth/change-password']);
+          return;
+        }
         this.router.navigate(['/buyer/dashboard']);
       },
       error: (err) => {
         this.loading.set(false);
         this.errorMessage.set(err.error?.message || err.message || 'Invalid email or password.');
+      }
+    });
+  }
+
+  verifyMfaCode(): void {
+    if (!this.mfaCode.trim() || !this.mfaTicket) return;
+    this.loading.set(true);
+    this.errorMessage.set(null);
+
+    this.auth.verifyMfaLogin({
+      email: this.email.trim(),
+      code: this.mfaCode.trim(),
+      ticket: this.mfaTicket
+    }).subscribe({
+      next: (res) => {
+        this.loading.set(false);
+        if (res.mustChangePassword) {
+          this.router.navigate(['/auth/change-password']);
+          return;
+        }
+        this.router.navigate(['/buyer/dashboard']);
+      },
+      error: (err) => {
+        this.loading.set(false);
+        this.errorMessage.set(err.error?.message || err.message || 'Invalid or expired verification code.');
       }
     });
   }

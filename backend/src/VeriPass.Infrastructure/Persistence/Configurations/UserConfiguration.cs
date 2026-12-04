@@ -81,3 +81,24 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public class VerificationTokenConfiguration : IEntityTypeConfiguration<VerificationToken>
+{
+    public void Configure(EntityTypeBuilder<VerificationToken> builder)
+    {
+        builder.ToTable("security_verification_tokens");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Identifier).HasMaxLength(256).IsRequired();
+        builder.Property(x => x.Purpose).HasMaxLength(50).IsRequired();
+        builder.Property(x => x.TokenHash).HasMaxLength(256).IsRequired();
+        builder.Property(x => x.SessionTicketHash).HasMaxLength(256);
+        builder.Property(x => x.CreatedByIp).HasMaxLength(64);
+        builder.HasIndex(x => new { x.Identifier, x.Purpose });
+        builder.HasIndex(x => x.TokenHash);
+
+        builder.HasOne(x => x.User)
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

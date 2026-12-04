@@ -9,7 +9,7 @@ namespace VeriPass.API.Controllers;
 
 [ApiController]
 [Route("api/v1/[controller]")]
-[Authorize]
+[Authorize(Roles = "BUYER,ADMIN,VERIFIER")]
 public class SuppliersController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -21,8 +21,22 @@ public class SuppliersController : ControllerBase
         _currentUserService = currentUserService;
     }
 
+    private bool IsRestrictedBuyer()
+    {
+        var roles = _currentUserService.Roles;
+        if (roles.Count == 0)
+            return false;
+
+        var isBuyer = roles.Any(r => string.Equals(r, "BUYER", StringComparison.OrdinalIgnoreCase));
+        var isPrivileged = roles.Any(r =>
+            string.Equals(r, "ADMIN", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(r, "SYSTEM_ADMIN", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(r, "VERIFIER", StringComparison.OrdinalIgnoreCase));
+
+        return isBuyer && !isPrivileged;
+    }
+
     [HttpGet]
-    [AllowAnonymous]
     public async Task<IActionResult> GetSuppliers(
         [FromQuery] string? query,
         [FromQuery] string? industry,
@@ -34,21 +48,34 @@ public class SuppliersController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] bool? buyerOnly = null)
     {
-        var isBuyerOnly = buyerOnly ?? (_currentUserService.IsAuthenticated && _currentUserService.Roles.Contains("Buyer"));
-        var result = await _mediator.Send(new SearchSuppliersQuery(query, state, industry, minTrustScore, credential, verificationStatus, page, pageSize, isBuyerOnly));
+        var isRestrictedBuyer = IsRestrictedBuyer();
+        var isBuyerOnly = isRestrictedBuyer ? true : (buyerOnly ?? false);
+        var result = await _mediator.Send(new SearchSuppliersQuery(
+            query,
+            state,
+            industry,
+            minTrustScore,
+            credential,
+            verificationStatus,
+            page,
+            pageSize,
+            isBuyerOnly,
+            MaskPan: isRestrictedBuyer));
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { message = result.Error });
     }
 
     [HttpGet("{businessId:guid}")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetSupplier(Guid businessId)
     {
-        var result = await _mediator.Send(new GetSupplierByIdQuery(businessId));
+        var isRestrictedBuyer = IsRestrictedBuyer();
+        var result = await _mediator.Send(new GetSupplierByIdQuery(
+            businessId,
+            BuyerOnly: isRestrictedBuyer,
+            MaskPan: isRestrictedBuyer));
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });
     }
 
     [HttpGet("search")]
-    [AllowAnonymous]
     public async Task<IActionResult> Search(
         [FromQuery] string? query,
         [FromQuery] string? industry,
@@ -60,14 +87,24 @@ public class SuppliersController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] bool? buyerOnly = null)
     {
-        var isBuyerOnly = buyerOnly ?? (_currentUserService.IsAuthenticated && _currentUserService.Roles.Contains("Buyer"));
-        var result = await _mediator.Send(new SearchSuppliersQuery(query, state, industry, minTrustScore, requiredCredential, verificationStatus, page, pageSize, isBuyerOnly));
+        var isRestrictedBuyer = IsRestrictedBuyer();
+        var isBuyerOnly = isRestrictedBuyer ? true : (buyerOnly ?? false);
+        var result = await _mediator.Send(new SearchSuppliersQuery(
+            query,
+            state,
+            industry,
+            minTrustScore,
+            requiredCredential,
+            verificationStatus,
+            page,
+            pageSize,
+            isBuyerOnly,
+            MaskPan: isRestrictedBuyer));
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { message = result.Error });
     }
 
     // GET /api/v1/suppliers/compare?businessIds=id1,id2
     [HttpGet("compare")]
-    [AllowAnonymous]
     public async Task<IActionResult> CompareGet([FromQuery] string businessIds)
     {
         var ids = new List<Guid>();
@@ -78,15 +115,22 @@ public class SuppliersController : ControllerBase
                 if (Guid.TryParse(part.Trim(), out var g)) ids.Add(g);
             }
         }
-        var result = await _mediator.Send(new CompareSuppliersQuery(ids));
+        var isRestrictedBuyer = IsRestrictedBuyer();
+        var result = await _mediator.Send(new CompareSuppliersQuery(
+            ids,
+            BuyerOnly: isRestrictedBuyer,
+            MaskPan: isRestrictedBuyer));
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { message = result.Error });
     }
 
     [HttpPost("compare")]
-    [AllowAnonymous]
     public async Task<IActionResult> Compare([FromBody] List<Guid> businessIds)
     {
-        var result = await _mediator.Send(new CompareSuppliersQuery(businessIds));
+        var isRestrictedBuyer = IsRestrictedBuyer();
+        var result = await _mediator.Send(new CompareSuppliersQuery(
+            businessIds,
+            BuyerOnly: isRestrictedBuyer,
+            MaskPan: isRestrictedBuyer));
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { message = result.Error });
     }
 }

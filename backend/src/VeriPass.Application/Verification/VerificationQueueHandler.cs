@@ -363,11 +363,16 @@ public class VerificationQueueHandler :
         // 10. Lightweight DTO Projection with SLA & Status Calculations
         var items = pagedEntities.Select(c =>
         {
+            if (c.Business == null)
+            {
+                throw new InvalidOperationException($"VerificationCase '{c.Id}' is missing its required Business reference.");
+            }
+
             var canonicalStatus = ResolveCanonicalStatus(c);
             var priority = NormalizePriority(c.Priority, c.RiskLevel, c.FinalDecision);
             var risk = NormalizeRisk(c.RiskLevel);
-            var authoritativeScore = c.Business?.TrustScore?.OverallScore 
-                ?? (c.Business?.Passport != null ? c.Business.Passport.VerificationScore : (int?)null)
+            var authoritativeScore = c.Business.TrustScore?.OverallScore
+                ?? (c.Business.Passport != null ? c.Business.Passport.VerificationScore : (int?)null)
                 ?? (c.RiskLevel switch
                 {
                     RiskLevel.CRITICAL => 15,

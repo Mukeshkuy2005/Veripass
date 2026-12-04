@@ -62,6 +62,8 @@ export class BuyerOnboardingComponent implements OnInit {
   supplierSearchQuery: string = '';
   supplierSearchResults = signal<SupplierSearchItem[]>([]);
   isSearchingSuppliers = signal<boolean>(false);
+  supplierSearchError = signal<string | null>(null);
+  supplierSearchErrorStatus = signal<number | null>(null);
   selectedSupplier = signal<SupplierSearchItem | null>(null);
 
   // Requirements Catalogue
@@ -248,6 +250,8 @@ export class BuyerOnboardingComponent implements OnInit {
 
   executeSupplierSearch(): void {
     this.isSearchingSuppliers.set(true);
+    this.supplierSearchError.set(null);
+    this.supplierSearchErrorStatus.set(null);
     const query = this.supplierSearchQuery.trim().toLowerCase();
 
     this.onboardingService.searchSuppliers(query || undefined).subscribe({
@@ -283,9 +287,19 @@ export class BuyerOnboardingComponent implements OnInit {
         }
       },
       error: (err) => {
-        console.error('Error searching suppliers from backend:', err);
         this.supplierSearchResults.set([]);
         this.isSearchingSuppliers.set(false);
+        const status = err?.status ?? 0;
+        this.supplierSearchErrorStatus.set(status);
+        if (status === 401) {
+          this.supplierSearchError.set('Authentication required. Please sign in again.');
+        } else if (status === 403) {
+          this.supplierSearchError.set('Access denied: buyer, verifier, or administrator permissions are required to search suppliers.');
+        } else if (status === 404) {
+          this.supplierSearchError.set('Supplier search endpoint was not found.');
+        } else {
+          this.supplierSearchError.set('Unable to search suppliers due to a service error. Please retry.');
+        }
       }
     });
   }

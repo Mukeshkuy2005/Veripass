@@ -572,8 +572,28 @@
         </div>
       </div>
 
+      <!-- LOADING STATE -->
+      <div class="empty-state-panel vp-card" *ngIf="isLoading()">
+        <h3 class="empty-title">Loading Supplier Directory...</h3>
+        <p class="empty-sub">Synchronizing verified suppliers and buyer eligibility policies.</p>
+      </div>
+
+      <!-- ACCESS DENIED / ERROR STATE -->
+      <div class="empty-state-panel vp-card" *ngIf="!isLoading() && errorMessage()" role="alert">
+        <h3 class="empty-title">
+          {{ errorStatus() === 403 ? 'Access Denied (403)' : (errorStatus() === 404 ? 'Directory Not Found (404)' : 'Unable to Load Suppliers') }}
+        </h3>
+        <p class="empty-sub">{{ errorMessage() }}</p>
+        <button
+          *ngIf="errorStatus() !== 403 && errorStatus() !== 401"
+          class="btn-empty-reset"
+          (click)="retryLoad()">
+          Retry Loading Directory
+        </button>
+      </div>
+
       <!-- EMPTY STATE -->
-      <div class="empty-state-panel vp-card" *ngIf="suppliers().length === 0">
+      <div class="empty-state-panel vp-card" *ngIf="!isLoading() && !errorMessage() && suppliers().length === 0">
         <div class="empty-icon-wrap">
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="1.5">
             <circle cx="11" cy="11" r="8"></circle>

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using VeriPass.Domain.Common;
 
 namespace VeriPass.Domain.Entities;
@@ -9,6 +10,8 @@ public class RefreshToken : BaseEntity
 
     public string TokenHash { get; set; } = string.Empty;
     public DateTime ExpiresAt { get; set; }
+
+    [ConcurrencyCheck]
     public bool IsRevoked { get; set; } = false;
     public DateTime? RevokedAt { get; set; }
     public string? ReplacedByToken { get; set; }

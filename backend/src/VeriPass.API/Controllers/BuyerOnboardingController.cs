@@ -8,15 +8,21 @@ namespace VeriPass.API.Controllers;
 
 [ApiController]
 [Route("api/v1/buyer/onboarding")]
-[Authorize]
+[Authorize(Roles = "BUYER,ADMIN")]
 public class BuyerOnboardingController : ControllerBase
 {
     private readonly IMediator _mediator;
     private readonly ICurrentUserService _currentUserService;
-    public BuyerOnboardingController(IMediator mediator, ICurrentUserService currentUserService)
+    private readonly IResourceAuthorizationService _authz;
+
+    public BuyerOnboardingController(
+        IMediator mediator,
+        ICurrentUserService currentUserService,
+        IResourceAuthorizationService authz)
     {
         _mediator = mediator;
         _currentUserService = currentUserService;
+        _authz = authz;
     }
 
     private Guid? GetEffectiveBuyerOrgId()
@@ -33,7 +39,6 @@ public class BuyerOnboardingController : ControllerBase
     /// Gets paginated, filtered onboarding requests with aggregate status counts.
     /// </summary>
     [HttpGet]
-    [AllowAnonymous]
     public async Task<IActionResult> GetList(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 12,
@@ -73,7 +78,7 @@ public class BuyerOnboardingController : ControllerBase
     /// Gets the standard onboarding requirement catalogue for requirement selection.
     /// </summary>
     [HttpGet("requirements")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<IActionResult> GetRequirementsCatalogue()
     {
         var result = await _mediator.Send(new GetOnboardingRequirementsCatalogueQuery());
@@ -84,7 +89,6 @@ public class BuyerOnboardingController : ControllerBase
     /// Searches eligible sovereign suppliers to start an onboarding workflow.
     /// </summary>
     [HttpGet("suppliers/search")]
-    [AllowAnonymous]
     public async Task<IActionResult> SearchSuppliers([FromQuery] string? q = null)
     {
         var buyerOrgId = GetEffectiveBuyerOrgId();
@@ -96,26 +100,33 @@ public class BuyerOnboardingController : ControllerBase
     /// Gets a single comprehensive onboarding request workspace by ID.
     /// </summary>
     [HttpGet("{id}")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetById(Guid id)
     {
         var buyerOrgId = GetEffectiveBuyerOrgId();
-        var result = await _mediator.Send(new GetOnboardingDetailQuery(id, buyerOrgId));
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });
+        if (!buyerOrgId.HasValue && !_authz.IsAdmin)
+            return Unauthorized();
+
+        var result = await _mediator.Send(new GetOnboardingDetailQuery(id, _authz.IsAdmin ? null : buyerOrgId));
+        if (!result.IsSuccess)
+        {
+            if ((result.Error ?? string.Empty).Contains("Unauthorized", StringComparison.OrdinalIgnoreCase))
+                return Forbid();
+            return NotFound(new { message = result.Error });
+        }
+        return Ok(result.Value);
     }
 
     /// <summary>
     /// Creates a new buyer onboarding request with selected statutory/quality requirements.
     /// </summary>
     [HttpPost]
-    [AllowAnonymous]
     public async Task<IActionResult> Create([FromBody] CreateOnboardingRequestApiDto dto)
     {
         var buyerOrgId = GetEffectiveBuyerOrgId();
         var userId = GetEffectiveUserId();
         if (!buyerOrgId.HasValue || !userId.HasValue)
         {
-            return BadRequest(new { message = "Authenticated buyer organization and user required." });
+            return Unauthorized(new { message = "Authenticated buyer organization and user required." });
         }
 
         var requirements = dto.Requirements?.Select(r => new RequirementSelectionInput(
@@ -146,14 +157,13 @@ public class BuyerOnboardingController : ControllerBase
     /// Sends an onboarding request to the supplier if not already sent.
     /// </summary>
     [HttpPost("{id}/send")]
-    [AllowAnonymous]
     public async Task<IActionResult> Send(Guid id)
     {
         var buyerOrgId = GetEffectiveBuyerOrgId();
         var userId = GetEffectiveUserId();
         if (!buyerOrgId.HasValue || !userId.HasValue)
         {
-            return BadRequest(new { message = "Authenticated buyer organization and user required." });
+            return Unauthorized(new { message = "Authenticated buyer organization and user required." });
         }
         var result = await _mediator.Send(new SendOnboardingRequestCommand(id, buyerOrgId.Value, userId.Value));
         return result.IsSuccess ? Ok(new { success = true }) : BadRequest(new { message = result.Error });
@@ -163,14 +173,13 @@ public class BuyerOnboardingController : ControllerBase
     /// Approves the onboarding request for procurement empanelment.
     /// </summary>
     [HttpPost("{id}/approve")]
-    [AllowAnonymous]
     public async Task<IActionResult> Approve(Guid id, [FromBody] ApproveOnboardingApiDto? dto)
     {
         var buyerOrgId = GetEffectiveBuyerOrgId();
         var userId = GetEffectiveUserId();
         if (!buyerOrgId.HasValue || !userId.HasValue)
         {
-            return BadRequest(new { message = "Authenticated buyer organization and user required." });
+            return Unauthorized(new { message = "Authenticated buyer organization and user required." });
         }
         var result = await _mediator.Send(new ApproveOnboardingRequestCommand(
             id,
@@ -187,14 +196,13 @@ public class BuyerOnboardingController : ControllerBase
     /// Rejects the onboarding request with justification.
     /// </summary>
     [HttpPost("{id}/reject")]
-    [AllowAnonymous]
     public async Task<IActionResult> Reject(Guid id, [FromBody] RejectOnboardingApiDto dto)
     {
         var buyerOrgId = GetEffectiveBuyerOrgId();
         var userId = GetEffectiveUserId();
         if (!buyerOrgId.HasValue || !userId.HasValue)
         {
-            return BadRequest(new { message = "Authenticated buyer organization and user required." });
+            return Unauthorized(new { message = "Authenticated buyer organization and user required." });
         }
         var result = await _mediator.Send(new RejectOnboardingRequestCommand(
             id,
@@ -209,14 +217,13 @@ public class BuyerOnboardingController : ControllerBase
     /// Withdraws an active onboarding request.
     /// </summary>
     [HttpPost("{id}/withdraw")]
-    [AllowAnonymous]
     public async Task<IActionResult> Withdraw(Guid id)
     {
         var buyerOrgId = GetEffectiveBuyerOrgId();
         var userId = GetEffectiveUserId();
         if (!buyerOrgId.HasValue || !userId.HasValue)
         {
-            return BadRequest(new { message = "Authenticated buyer organization and user required." });
+            return Unauthorized(new { message = "Authenticated buyer organization and user required." });
         }
         var result = await _mediator.Send(new WithdrawOnboardingRequestCommand(
             id,
@@ -230,14 +237,13 @@ public class BuyerOnboardingController : ControllerBase
     /// Sends a reminder notification to the supplier.
     /// </summary>
     [HttpPost("{id}/remind")]
-    [AllowAnonymous]
     public async Task<IActionResult> Remind(Guid id)
     {
         var buyerOrgId = GetEffectiveBuyerOrgId();
         var userId = GetEffectiveUserId();
         if (!buyerOrgId.HasValue || !userId.HasValue)
         {
-            return BadRequest(new { message = "Authenticated buyer organization and user required." });
+            return Unauthorized(new { message = "Authenticated buyer organization and user required." });
         }
         var result = await _mediator.Send(new RemindOnboardingRequestCommand(id, buyerOrgId.Value, userId.Value));
         return result.IsSuccess ? Ok(new { success = true, message = "Reminder sent to supplier." }) : BadRequest(new { message = result.Error });

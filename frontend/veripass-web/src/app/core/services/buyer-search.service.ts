@@ -1,5 +1,6 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { AuthService } from '../auth/auth.service';
 
 export interface BuyerSupplier {
   id: string;
@@ -51,6 +52,7 @@ export interface ParsedQueryTokens {
 })
 export class BuyerSearchService {
   private http = inject(HttpClient);
+  private authService = inject(AuthService);
   private readonly apiUrl = 'http://localhost:5000/api/v1';
 
   // Master Supplier Catalog for Enterprise Procurement Intelligence (loaded dynamically from database)
@@ -81,6 +83,8 @@ export class BuyerSearchService {
   selectedSort = signal<string>('score_desc');
   selectedForCompare = signal<string[]>([]);
   isLoading = signal<boolean>(false);
+  errorStatus = signal<number | null>(null);
+  errorMessage = signal<string | null>(null);
 
   constructor() {
     this.loadSuppliersFromBackend();
@@ -89,6 +93,30 @@ export class BuyerSearchService {
 
   // Load from backend /api/v1/suppliers and sync with /api/v1/shortlists
   loadSuppliersFromBackend(): void {
+    this.errorStatus.set(null);
+    this.errorMessage.set(null);
+
+    const hasToken = typeof this.authService.token === 'function'
+      ? Boolean(this.authService.token())
+      : Boolean(this.authService.currentUser?.());
+    const role = (typeof this.authService.currentRole === 'function'
+      ? this.authService.currentRole()
+      : this.authService.currentUser?.()?.role) || '';
+
+    if (!hasToken) {
+      this.isLoading.set(false);
+      this.suppliers.set([]);
+      return;
+    }
+
+    if (role.toUpperCase() === 'SUPPLIER') {
+      this.isLoading.set(false);
+      this.suppliers.set([]);
+      this.errorStatus.set(403);
+      this.errorMessage.set('Access denied: only buyer, verifier, or administrator accounts can browse the supplier directory.');
+      return;
+    }
+
     this.isLoading.set(true);
 
     // Fetch shortlists from PostgreSQL to get authentic shortlist status
@@ -114,6 +142,8 @@ export class BuyerSearchService {
     this.http.get<any>(`${this.apiUrl}/suppliers`).subscribe({
       next: (res) => {
         this.isLoading.set(false);
+        this.errorStatus.set(null);
+        this.errorMessage.set(null);
         const list = Array.isArray(res) ? res : (res?.suppliers || res?.items || res?.value || []);
         if (list.length === 0) {
           this.suppliers.set([]);
@@ -193,8 +223,18 @@ export class BuyerSearchService {
       },
       error: (err) => {
         this.isLoading.set(false);
-        console.warn('Backend suppliers fetch notice:', err);
         this.suppliers.set([]);
+        const status = err?.status ?? 0;
+        this.errorStatus.set(status);
+        if (status === 401) {
+          this.errorMessage.set('Authentication required. Please sign in to access the supplier directory.');
+        } else if (status === 403) {
+          this.errorMessage.set('Access denied: your account role is not authorized to view the supplier directory.');
+        } else if (status === 404) {
+          this.errorMessage.set('The requested supplier directory endpoint was not found.');
+        } else {
+          this.errorMessage.set('Unable to load the supplier directory due to a service error. Please try again.');
+        }
       }
     });
   }

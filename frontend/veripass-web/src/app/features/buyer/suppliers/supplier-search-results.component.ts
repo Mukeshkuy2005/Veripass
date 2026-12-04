@@ -36,6 +36,22 @@ export class SupplierSearchResultsComponent implements OnInit {
   activeTab = this.searchService.activeStatusTab;
   selectedForCompare = this.searchService.selectedForCompare;
 
+  isLoading(): boolean {
+    return this.searchService.isLoading?.() ?? false;
+  }
+
+  errorStatus(): number | null {
+    return this.searchService.errorStatus?.() ?? null;
+  }
+
+  errorMessage(): string | null {
+    return this.searchService.errorMessage?.() ?? null;
+  }
+
+  retryLoad(): void {
+    this.searchService.loadSuppliersFromBackend();
+  }
+
   // Local model for search input to allow smooth typing
   searchInputValue = '';
 

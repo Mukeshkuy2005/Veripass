@@ -52,6 +52,10 @@ export class BuyerPassportViewerComponent implements OnInit {
 
   supplier = signal<BuyerSupplier | undefined>(undefined);
   buyerTrustScore = signal<BuyerTrustScoreDto | null>(null);
+  isLoading = signal<boolean>(false);
+  errorStatus = signal<number | null>(null);
+  errorMessage = signal<string | null>(null);
+  activeSupplierId = signal<string | null>(null);
   activeTab = signal<'overview' | 'identity' | 'verification' | 'compliance' | 'certifications' | 'activity'>('overview');
 
   directors: DirectorDetail[] = [];
@@ -63,47 +67,87 @@ export class BuyerPassportViewerComponent implements OnInit {
     this.route.paramMap.subscribe(params => {
       const id = params.get('supplierId');
       if (!id) return;
-      this.loadBuyerTrustScore(id);
-      const s = this.searchService.getSupplierById(id) || this.searchService.filteredSuppliers().find(x => x.id === id);
-      if (s) {
-        this.supplier.set(s);
-        this.loadPassportDossier(s);
-        this.loadSupplierAuditHistory(s);
-      } else {
-        // Fallback: load directly from backend by business ID / slug
-        this.http.get<any>(`${this.apiUrl}/businesses/${id}/passport`).subscribe({
-          next: (passport) => {
-            if (passport) {
-              const score = passport.verificationScore || 89;
-              const fallbackSup: BuyerSupplier = {
-                id: passport.businessId || id,
-                name: passport.businessName || 'Enterprise Supplier',
-                legalName: passport.businessName || 'Enterprise Supplier',
-                category: 'Industrial Manufacturing',
-                industry: 'Manufacturing',
-                location: 'India',
-                state: '',
-                businessType: 'Private Limited',
-                trustScore: score,
-                complianceScore: score,
-                yearsActive: 5,
-                riskLevel: score >= 70 ? 'Low' : 'Medium',
-                status: (passport.status === 'ACTIVE' || passport.status === 'VERIFIED') ? 'Verified' : 'Partially Verified',
-                gstin: '—',
-                pan: '—',
-                cin: '—',
-                udyam: '—',
-                certifications: passport.verifiedCredentials?.map((c: any) => c.credentialName) || [],
-                lastVerified: 'Verified'
-              };
-              this.supplier.set(fallbackSup);
-              this.loadPassportDossier(fallbackSup);
-              this.loadSupplierAuditHistory(fallbackSup);
-            }
-          }
-        });
+      this.activeSupplierId.set(id);
+      this.loadPassportById(id);
+    });
+  }
+
+  retryLoad(): void {
+    const id = this.activeSupplierId();
+    if (id) {
+      this.loadPassportById(id);
+    }
+  }
+
+  private loadPassportById(id: string): void {
+    this.errorStatus.set(null);
+    this.errorMessage.set(null);
+    this.loadBuyerTrustScore(id);
+    const s = this.searchService.getSupplierById?.(id) || this.searchService.filteredSuppliers?.().find(x => x.id === id);
+    if (s) {
+      this.supplier.set(s);
+      this.loadPassportDossier(s);
+      this.loadSupplierAuditHistory(s);
+      return;
+    }
+
+    this.isLoading.set(true);
+    // Fallback: load directly from backend by business ID / slug
+    this.http.get<any>(`${this.apiUrl}/businesses/${id}/passport`).subscribe({
+      next: (passport) => {
+        this.isLoading.set(false);
+        if (passport) {
+          const score = passport.verificationScore || 89;
+          const fallbackSup: BuyerSupplier = {
+            id: passport.businessId || id,
+            name: passport.businessName || 'Enterprise Supplier',
+            legalName: passport.businessName || 'Enterprise Supplier',
+            category: 'Industrial Manufacturing',
+            industry: 'Manufacturing',
+            location: 'India',
+            state: '',
+            businessType: 'Private Limited',
+            trustScore: score,
+            complianceScore: score,
+            yearsActive: 5,
+            riskLevel: score >= 70 ? 'Low' : 'Medium',
+            status: (passport.status === 'ACTIVE' || passport.status === 'VERIFIED') ? 'Verified' : 'Partially Verified',
+            gstin: '—',
+            pan: '—',
+            cin: '—',
+            udyam: '—',
+            certifications: passport.verifiedCredentials?.map((c: any) => c.credentialName) || [],
+            lastVerified: 'Verified'
+          };
+          this.supplier.set(fallbackSup);
+          this.loadPassportDossier(fallbackSup);
+          this.loadSupplierAuditHistory(fallbackSup);
+        } else {
+          this.supplier.set(undefined);
+          this.errorStatus.set(404);
+          this.errorMessage.set('Supplier passport was not found.');
+        }
+      },
+      error: (err) => {
+        this.isLoading.set(false);
+        this.supplier.set(undefined);
+        this.setPassportError(err);
       }
     });
+  }
+
+  private setPassportError(err: any): void {
+    const status = err?.status ?? 0;
+    this.errorStatus.set(status);
+    if (status === 401) {
+      this.errorMessage.set('Authentication required. Please sign in to inspect this passport.');
+    } else if (status === 403) {
+      this.errorMessage.set('Access denied: you do not have permission to view this supplier passport.');
+    } else if (status === 404) {
+      this.errorMessage.set('The requested supplier passport could not be found.');
+    } else {
+      this.errorMessage.set('Unable to load the supplier passport due to a service error. Please try again.');
+    }
   }
 
   loadBuyerTrustScore(supplierId: string): void {
@@ -201,9 +245,13 @@ export class BuyerPassportViewerComponent implements OnInit {
           this.documents = [];
         }
       },
-      error: () => {
+      error: (err) => {
         this.directors = [];
         this.documents = [];
+        if (err?.status === 401 || err?.status === 403 || err?.status === 404) {
+          this.supplier.set(undefined);
+          this.setPassportError(err);
+        }
       }
     });
   }

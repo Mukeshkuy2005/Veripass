@@ -1,43 +1,73 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, Router, UrlTree } from '@angular/router';
+import { catchError, map, of } from 'rxjs';
 import { AuthService } from './auth.service';
+
+function hasRequiredRole(userRole: string | undefined, expectedRoles?: string[]): boolean {
+  if (!expectedRoles || expectedRoles.length === 0) {
+    return true;
+  }
+
+  const normalizedRole = (userRole || '').toUpperCase();
+  if (!normalizedRole) {
+    return false;
+  }
+
+  if (normalizedRole === 'ADMIN') {
+    return true;
+  }
+
+  return expectedRoles.some(r => r.toUpperCase() === normalizedRole);
+}
+
+function redirectToLogin(router: Router, returnUrl: string): UrlTree {
+  return router.createUrlTree(['/auth/login'], { queryParams: { returnUrl } });
+}
 
 export const authGuard: CanActivateFn = (route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
+  const expectedRoles = route.data?.['roles'] as string[] | undefined;
 
-  if (!authService.isAuthenticated()) {
-    if (state.url.startsWith('/verifier')) {
-      authService.switchDemoRole('VERIFIER');
-      return true;
+  const currentToken = authService.token();
+  const currentUser = authService.currentUser();
+
+  if (!currentToken || !currentUser || currentToken.includes('demo_token')) {
+    if (currentToken?.includes('demo_token')) {
+      authService.clearSession();
     }
-    if (state.url.startsWith('/buyer')) {
-      authService.switchDemoRole('BUYER');
-      return true;
+
+    if (authService.getRefreshToken()) {
+      return authService.refreshAccessToken().pipe(
+        map(res => (hasRequiredRole(res.role, expectedRoles) ? true : router.createUrlTree(['/']))),
+        catchError(() => {
+          authService.clearSession();
+          return of(redirectToLogin(router, state.url));
+        })
+      );
     }
-    if (state.url.startsWith('/supplier')) {
-      authService.switchDemoRole('SUPPLIER');
-      return true;
-    }
-    router.navigate(['/auth/login'], { queryParams: { returnUrl: state.url } });
-    return false;
+
+    authService.clearSession();
+    return redirectToLogin(router, state.url);
   }
 
-  const expectedRoles = route.data?.['roles'] as string[] | undefined;
-  if (expectedRoles && expectedRoles.length > 0) {
-    const userRole = authService.currentRole();
-    if (!expectedRoles.includes(userRole) && userRole !== 'ADMIN') {
-      if (expectedRoles.includes('VERIFIER') && state.url.startsWith('/verifier')) {
-        authService.switchDemoRole('VERIFIER');
-        return true;
-      }
-      if (expectedRoles.includes('BUYER') && state.url.startsWith('/buyer')) {
-        authService.switchDemoRole('BUYER');
-        return true;
-      }
-      router.navigate(['/']);
-      return false;
+  if (authService.isTokenExpired(currentToken)) {
+    if (authService.getRefreshToken()) {
+      return authService.refreshAccessToken().pipe(
+        map(res => (hasRequiredRole(res.role, expectedRoles) ? true : router.createUrlTree(['/']))),
+        catchError(() => {
+          authService.clearSession();
+          return of(redirectToLogin(router, state.url));
+        })
+      );
     }
+
+    authService.clearSession();
+    return redirectToLogin(router, state.url);
+  }
+
+  if (!hasRequiredRole(authService.currentRole(), expectedRoles)) {
+    return router.createUrlTree(['/']);
   }
 
   return true;

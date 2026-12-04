@@ -541,8 +541,8 @@ public class SearchSuppliersForOnboardingQueryHandler : IRequestHandler<SearchSu
             .Where(x => x.Organization.Type == OrganizationType.SUPPLIER)
             .AsQueryable();
 
-        // Authoritative Buyer Selection Rule: Only suppliers with score > 50 are eligible to appear
-        queryable = queryable.Where(x => x.TrustScore != null && x.TrustScore.OverallScore > 50);
+        // Authoritative Buyer Selection Rule from SupplierRiskPolicy
+        queryable = queryable.Where(x => x.TrustScore != null && x.TrustScore.OverallScore > SupplierRiskPolicy.BuyerEligibilityThreshold);
 
         if (request.BuyerOrgId.HasValue)
         {
@@ -580,8 +580,8 @@ public class SearchSuppliersForOnboardingQueryHandler : IRequestHandler<SearchSu
                 LegalName: b.LegalName,
                 TradeName: b.TradeName,
                 PassportId: b.Passport?.PassportNumber ?? b.BusinessIdNumber,
-                GstinMasked: MaskTaxId(b.Gstin),
-                PanMasked: MaskTaxId(b.Pan),
+                GstinMasked: TaxIdentifierMasker.MaskGstin(b.Gstin),
+                PanMasked: TaxIdentifierMasker.MaskPan(b.Pan),
                 Location: loc,
                 Industry: b.BusinessType ?? "Manufacturing",
                 VerificationStatus: b.VerificationStatus.ToString(),
@@ -592,14 +592,6 @@ public class SearchSuppliersForOnboardingQueryHandler : IRequestHandler<SearchSu
         }).ToList();
 
         return Result<List<SupplierSearchItemDto>>.Success(list);
-    }
-
-    private static string? MaskTaxId(string? val)
-    {
-        if (string.IsNullOrWhiteSpace(val) || val.Length < 6) return val;
-        var start = val[..3];
-        var end = val[^2..];
-        return $"{start}****{end}";
     }
 }
 

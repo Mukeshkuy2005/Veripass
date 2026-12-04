@@ -187,7 +187,7 @@ export class LoginComponent implements OnInit {
     this.startCountdown();
     this.errorMessage.set(null);
 
-    this.auth.resendMfaOtp(this.email.trim()).subscribe({
+    this.auth.resendMfaOtp(this.email.trim(), this.mfaTicket).subscribe({
       next: () => {
         // Otp sent
       },

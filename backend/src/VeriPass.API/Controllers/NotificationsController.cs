@@ -11,7 +11,7 @@ namespace VeriPass.API.Controllers;
 
 [ApiController]
 [Route("api/v1/[controller]")]
-[AllowAnonymous]
+[Authorize]
 public class NotificationsController : ControllerBase
 {
     private readonly IApplicationDbContext _context;
@@ -43,12 +43,6 @@ public class NotificationsController : ControllerBase
         {
             var claimEmail = _currentUserService.UserEmail.Trim().ToLowerInvariant();
             user = await _context.Users.FirstOrDefaultAsync(u => u.Email == claimEmail, cancellationToken);
-        }
-
-        if (user == null)
-        {
-            var defaultSupplierId = Guid.Parse("99999999-0000-0000-0000-000000000001");
-            user = await _context.Users.FirstOrDefaultAsync(u => u.Id == defaultSupplierId, cancellationToken);
         }
 
         return user;
@@ -264,9 +258,16 @@ public class NotificationsController : ControllerBase
     [HttpPost("{id}/read")]
     public async Task<IActionResult> MarkRead(Guid id)
     {
+        var user = await ResolveCurrentUserAsync(HttpContext.RequestAborted);
+        if (user == null)
+            return Unauthorized();
+
         var notif = await _context.Notifications.FirstOrDefaultAsync(x => x.Id == id, HttpContext.RequestAborted);
         if (notif == null)
             return NotFound(new { message = "Notification not found." });
+
+        if (notif.UserId != user.Id && !_currentUserService.Roles.Any(r => string.Equals(r, "ADMIN", StringComparison.OrdinalIgnoreCase)))
+            return Forbid();
 
         notif.IsRead = true;
         notif.ReadAt = DateTime.UtcNow;

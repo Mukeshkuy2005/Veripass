@@ -20,10 +20,13 @@ public class JwtTokenService : ITokenService
 
     public string GenerateAccessToken(User user, Organization? currentOrg, Role? currentRole, IEnumerable<string> permissions)
     {
-        var secret = _configuration["Jwt:Secret"] ?? "VERIPASS_SUPER_SECURE_JWT_SECRET_KEY_FOR_DEVELOPMENT_2026_!#@";
+        var secret = _configuration["Jwt:Secret"];
+        if (string.IsNullOrWhiteSpace(secret) || Encoding.UTF8.GetByteCount(secret) < 32)
+            throw new InvalidOperationException("Jwt:Secret must be configured and at least 32 bytes long.");
+
         var issuer = _configuration["Jwt:Issuer"] ?? "VeriPass";
         var audience = _configuration["Jwt:Audience"] ?? "VeriPassClients";
-        var expiryMinutes = int.TryParse(_configuration["Jwt:ExpiryMinutes"], out var mins) ? mins : 120;
+        var expiryMinutes = int.TryParse(_configuration["Jwt:ExpiryMinutes"], out var mins) && mins > 0 ? mins : 15;
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -74,8 +77,12 @@ public class JwtTokenService : ITokenService
 
     public string HashToken(string token)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
         using var sha256 = SHA256.Create();
         var hashed = sha256.ComputeHash(Encoding.UTF8.GetBytes(token));
         return Convert.ToHexString(hashed);
     }
+
+    public int GetRefreshTokenExpiryDays() =>
+        int.TryParse(_configuration["Jwt:RefreshTokenExpiryDays"], out var days) && days > 0 ? days : 7;
 }

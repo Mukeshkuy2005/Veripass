@@ -47,34 +47,16 @@
           </ng-container>
         </nav>
 
-        <!-- Right Action Bar & Role Switcher -->
+        <!-- Right Action Bar -->
         <div class="nav-actions">
-          <!-- Role Switcher (For Demo & Testing) -->
-          <div class="role-selector">
-            <span class="role-label">Switch View:</span>
-            <button
-              class="role-btn"
-              [class.active]="auth.currentRole() === 'SUPPLIER'"
-              (click)="auth.switchDemoRole('SUPPLIER')">Supplier</button>
-            <button
-              class="role-btn"
-              [class.active]="auth.currentRole() === 'BUYER'"
-              (click)="auth.switchDemoRole('BUYER')">Buyer</button>
-            <button
-              class="role-btn"
-              [class.active]="auth.currentRole() === 'VERIFIER'"
-              (click)="auth.switchDemoRole('VERIFIER')">Verifier</button>
-            <button
-              class="role-btn"
-              [class.active]="auth.currentRole() === 'ADMIN'"
-              (click)="auth.switchDemoRole('ADMIN')">Admin</button>
-          </div>
-
-          <div class="user-profile" *ngIf="auth.currentUser() as user">
+          <div class="user-profile" *ngIf="auth.currentUser() as user; else signInAction">
             <div class="avatar">{{ user.firstName[0] }}</div>
             <span class="user-name">{{ user.firstName }} ({{ user.role }})</span>
             <button class="btn-logout" (click)="auth.logout()" title="Logout">&#x21aa;</button>
           </div>
+          <ng-template #signInAction>
+            <a routerLink="/auth/login" class="role-btn">Sign In</a>
+          </ng-template>
         </div>
       </div>
     </header>

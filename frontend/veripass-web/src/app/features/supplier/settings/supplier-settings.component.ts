@@ -215,14 +215,10 @@ export class SupplierSettingsComponent implements OnInit {
   mfaLoading = signal(false);
   mfaSuccess = signal<string | null>(null);
   mfaError = signal<string | null>(null);
-  totpSecret = 'VPAS-88A9-2K7X-99Z1';
-  testOtpCode = signal('');
-  otpVerified = signal(false);
 
   sendingGmailOtp = signal(false);
   gmailOtpSent = signal(false);
   testGmailOtpCode = signal('');
-  gmailOtpVerified = signal(false);
 
   // Active Sessions
   activeSessions = signal([
@@ -322,8 +318,8 @@ export class SupplierSettingsComponent implements OnInit {
     this.mfaSuccess.set(null);
     this.mfaError.set(null);
     this.mfaLoading.set(false);
-    this.testOtpCode.set('');
-    this.otpVerified.set(false);
+    this.testGmailOtpCode.set('');
+    this.gmailOtpSent.set(false);
     this.showMfaModal.set(true);
   }
 
@@ -332,11 +328,15 @@ export class SupplierSettingsComponent implements OnInit {
   }
 
   saveMfaSettings(enable: boolean): void {
+    const codeToVerify = this.testGmailOtpCode().trim() || undefined;
+    if (enable && (!codeToVerify || codeToVerify.length !== 6)) {
+      this.mfaError.set('Send a verification code to your registered email and enter the 6-digit code before enabling MFA.');
+      return;
+    }
+
     this.mfaLoading.set(true);
     this.mfaError.set(null);
     this.mfaSuccess.set(null);
-
-    const codeToVerify = this.testGmailOtpCode().trim() || this.testOtpCode().trim() || undefined;
 
     this.authService.toggleMfa(enable, 'EMAIL', codeToVerify).subscribe({
       next: (res) => {
@@ -357,43 +357,27 @@ export class SupplierSettingsComponent implements OnInit {
   }
 
   sendTestGmailOtp(): void {
+    const targetEmail = (this.authService.currentUser()?.email || this.profile.businessEmail || '').trim();
+    if (!targetEmail) {
+      this.mfaError.set('No registered account email found.');
+      return;
+    }
+
     this.sendingGmailOtp.set(true);
     this.mfaError.set(null);
     this.mfaSuccess.set(null);
-    const targetEmail = this.profile.businessEmail || 'supplier@veripass.in';
 
     this.authService.sendMfaSettingsOtp(targetEmail).subscribe({
       next: () => {
         this.sendingGmailOtp.set(false);
         this.gmailOtpSent.set(true);
-        this.mfaSuccess.set(`Verification code dispatched to your Gmail (${targetEmail}). Please check your inbox!`);
+        this.mfaSuccess.set(`Verification code dispatched to your registered email (${targetEmail}).`);
       },
       error: (err) => {
         this.sendingGmailOtp.set(false);
-        this.mfaError.set(err.error?.message || 'Failed to dispatch code to Gmail.');
+        this.mfaError.set(err.error?.message || 'Failed to dispatch verification code.');
       }
     });
-  }
-
-  verifyGmailOtp(): void {
-    const code = this.testGmailOtpCode().trim();
-    if (code.length === 6) {
-      this.gmailOtpVerified.set(true);
-      this.mfaSuccess.set('Gmail verification code confirmed! Ready to save MFA settings.');
-      this.mfaError.set(null);
-    } else {
-      this.mfaError.set('Please enter a valid 6-digit verification code.');
-    }
-  }
-
-  verifyTotpCode(): void {
-    const code = this.testOtpCode().trim();
-    if (code.length === 6) {
-      this.otpVerified.set(true);
-      this.mfaSuccess.set('Authenticator TOTP code verified successfully! Ready to save.');
-    } else {
-      this.mfaError.set('Please enter a valid 6-digit TOTP code.');
-    }
   }
 
   revokeSingleSession(id: string): void {

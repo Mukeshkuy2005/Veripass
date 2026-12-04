@@ -387,4 +387,47 @@ public class BuyerOnboardingTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Should().Contain("Unauthorized access");
     }
+
+    [Fact]
+    public async Task SearchSuppliersForOnboarding_MasksPanUsingSharedMasker_AndNeverExposesFullPan()
+    {
+        using var context = CreateDbContext();
+
+        var org1 = new Organization { Id = Guid.NewGuid(), Name = "Valid Pan Sup", Type = OrganizationType.SUPPLIER, Email = "s1@test.in" };
+        var org2 = new Organization { Id = Guid.NewGuid(), Name = "Short Pan Sup", Type = OrganizationType.SUPPLIER, Email = "s2@test.in" };
+        var org3 = new Organization { Id = Guid.NewGuid(), Name = "Null Pan Sup", Type = OrganizationType.SUPPLIER, Email = "s3@test.in" };
+        context.Organizations.AddRange(org1, org2, org3);
+
+        var b1 = new Business { Id = Guid.NewGuid(), OrganizationId = org1.Id, Organization = org1, LegalName = "Onb Alpha Pvt Ltd", BusinessIdNumber = "VP-ONB-1", Pan = "AAACB1234F", Gstin = "27AAACB1234F1Z5" };
+        b1.TrustScore = new VeriPass.Domain.Entities.TrustScore { BusinessId = b1.Id, OverallScore = 88 };
+
+        var b2 = new Business { Id = Guid.NewGuid(), OrganizationId = org2.Id, Organization = org2, LegalName = "Onb ShortPan Ltd", BusinessIdNumber = "VP-ONB-2", Pan = "1234", Gstin = "123" };
+        b2.TrustScore = new VeriPass.Domain.Entities.TrustScore { BusinessId = b2.Id, OverallScore = 82 };
+
+        var b3 = new Business { Id = Guid.NewGuid(), OrganizationId = org3.Id, Organization = org3, LegalName = "Onb NullPan Ltd", BusinessIdNumber = "VP-ONB-3", Pan = null };
+        b3.TrustScore = new VeriPass.Domain.Entities.TrustScore { BusinessId = b3.Id, OverallScore = 76 };
+
+        context.Businesses.AddRange(b1, b2, b3);
+        context.TrustScores.AddRange(b1.TrustScore, b2.TrustScore, b3.TrustScore);
+        await context.SaveChangesAsync();
+
+        var handler = new SearchSuppliersForOnboardingQueryHandler(context);
+        var result = await handler.Handle(new SearchSuppliersForOnboardingQuery(null, 1, 20, Guid.NewGuid()), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeNull();
+        result.Value!.Should().HaveCount(3);
+
+        var alpha = result.Value.First(x => x.Id == b1.Id);
+        alpha.PanMasked.Should().Be("AA******4F");
+        alpha.PanMasked.Should().NotBe("AAACB1234F");
+        alpha.GstinMasked.Should().Be("27A****Z5");
+
+        var shortSup = result.Value.First(x => x.Id == b2.Id);
+        shortSup.PanMasked.Should().Be("****");
+        shortSup.GstinMasked.Should().Be("***");
+
+        var nullSup = result.Value.First(x => x.Id == b3.Id);
+        nullSup.PanMasked.Should().BeNull();
+    }
 }

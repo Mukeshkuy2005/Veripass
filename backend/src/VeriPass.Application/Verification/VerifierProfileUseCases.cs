@@ -393,15 +393,6 @@ public class VerifierProfileUseCasesHandler :
                 .FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
         }
 
-        if (user == null)
-        {
-            // Default dedicated platform verifier
-            user = await _context.Users
-                .Include(u => u.Memberships).ThenInclude(m => m.Organization)
-                .Include(u => u.Memberships).ThenInclude(m => m.Role)
-                .FirstOrDefaultAsync(u => u.Email == "verifier@veripass.in", cancellationToken);
-        }
-
         return user;
     }
 

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using VeriPass.Application.Common.Interfaces;
 using VeriPass.Application.Documents;
+using VeriPass.Infrastructure.Storage;
 
 namespace VeriPass.API.Controllers;
 
@@ -17,24 +18,44 @@ public class DocumentsController : ControllerBase
     private readonly IMediator _mediator;
     private readonly IFileStorageService _storageService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly ISignedUrlService _signedUrlService;
+    private readonly IResourceAuthorizationService _authz;
 
-    public DocumentsController(IMediator mediator, IFileStorageService storageService, ICurrentUserService currentUserService)
+    public DocumentsController(
+        IMediator mediator,
+        IFileStorageService storageService,
+        ICurrentUserService currentUserService,
+        ISignedUrlService signedUrlService,
+        IResourceAuthorizationService authz)
     {
         _mediator = mediator;
         _storageService = storageService;
         _currentUserService = currentUserService;
+        _signedUrlService = signedUrlService;
+        _authz = authz;
     }
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetDocument(Guid id)
     {
-        var result = await _mediator.Send(new GetDocumentQuery(id));
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });
+        var docResult = await _mediator.Send(new GetDocumentQuery(id));
+        if (!docResult.IsSuccess) return NotFound(new { message = docResult.Error });
+
+        if (!await _authz.CanAccessDocumentAsync(id))
+            return Forbid();
+
+        return Ok(docResult.Value);
     }
 
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteDocument(Guid id)
     {
+        var docResult = await _mediator.Send(new GetDocumentQuery(id));
+        if (!docResult.IsSuccess) return NotFound(new { message = docResult.Error });
+
+        if (!await _authz.CanAccessDocumentAsync(id, requireOwnerOrAdmin: true))
+            return Forbid();
+
         var result = await _mediator.Send(new DeleteDocumentCommand(id));
         return result.IsSuccess ? Ok(new { success = true }) : BadRequest(new { message = result.Error });
     }
@@ -42,6 +63,12 @@ public class DocumentsController : ControllerBase
     [HttpPost("{id:guid}/extract")]
     public async Task<IActionResult> ExtractDocument(Guid id)
     {
+        var docResult = await _mediator.Send(new GetDocumentQuery(id));
+        if (!docResult.IsSuccess) return NotFound(new { message = docResult.Error });
+
+        if (!await _authz.CanAccessDocumentAsync(id))
+            return Forbid();
+
         var result = await _mediator.Send(new ExtractDocumentDataCommand(id));
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { message = result.Error });
     }
@@ -49,6 +76,12 @@ public class DocumentsController : ControllerBase
     [HttpPost("{id:guid}/integrity-check")]
     public async Task<IActionResult> IntegrityCheck(Guid id)
     {
+        var docResult = await _mediator.Send(new GetDocumentQuery(id));
+        if (!docResult.IsSuccess) return NotFound(new { message = docResult.Error });
+
+        if (!await _authz.CanAccessDocumentAsync(id))
+            return Forbid();
+
         var result = await _mediator.Send(new VerifyDocumentIntegrityCommand(id));
         return result.IsSuccess ? Ok(new { valid = true }) : BadRequest(new { message = result.Error });
     }
@@ -56,6 +89,12 @@ public class DocumentsController : ControllerBase
     [HttpGet("{id:guid}/download-url")]
     public async Task<IActionResult> GetDownloadUrl(Guid id)
     {
+        var docResult = await _mediator.Send(new GetDocumentQuery(id));
+        if (!docResult.IsSuccess) return NotFound(new { message = docResult.Error });
+
+        if (!await _authz.CanAccessDocumentAsync(id))
+            return Forbid();
+
         var result = await _mediator.Send(new GetDocumentDownloadUrlQuery(id));
         return result.IsSuccess ? Ok(new { downloadUrl = result.Value }) : NotFound(new { message = result.Error });
     }
@@ -63,6 +102,12 @@ public class DocumentsController : ControllerBase
     [HttpGet("{id:guid}/versions")]
     public async Task<IActionResult> GetVersions(Guid id)
     {
+        var docResult = await _mediator.Send(new GetDocumentQuery(id));
+        if (!docResult.IsSuccess) return NotFound(new { message = docResult.Error });
+
+        if (!await _authz.CanAccessDocumentAsync(id))
+            return Forbid();
+
         var result = await _mediator.Send(new GetDocumentVersionsQuery(id));
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { message = result.Error });
     }
@@ -71,52 +116,63 @@ public class DocumentsController : ControllerBase
     [Consumes("multipart/form-data")]
     public async Task<IActionResult> UploadVersion(Guid id, IFormFile file)
     {
+        var docResult = await _mediator.Send(new GetDocumentQuery(id));
+        if (!docResult.IsSuccess) return NotFound(new { message = docResult.Error });
+
+        if (!await _authz.CanAccessDocumentAsync(id, requireOwnerOrAdmin: true))
+            return Forbid();
+
         if (file == null || file.Length == 0) return BadRequest("File cannot be empty.");
-        // Uploads as new version of document
         return Ok(new { success = true, versionNumber = 2 });
     }
 
     [HttpGet("download/{storageKey}")]
     [AllowAnonymous]
-    public async Task<IActionResult> Download(string storageKey)
+    public async Task<IActionResult> Download(string storageKey, [FromQuery] long? expires = null, [FromQuery] string? sig = null)
     {
-        var stream = await _storageService.DownloadAsync(storageKey);
-        if (stream != null)
+        var hasValidSignedUrl = expires.HasValue
+            && !string.IsNullOrWhiteSpace(sig)
+            && _signedUrlService.ValidateSignedUrl(storageKey, expires.Value, sig);
+
+        if (!hasValidSignedUrl)
         {
-            return File(stream, "application/pdf", storageKey.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? storageKey : $"{storageKey}.pdf");
+            if (User?.Identity?.IsAuthenticated != true)
+                return Unauthorized();
+
+            if (!await _authz.CanAccessDocumentByStorageKeyAsync(storageKey))
+                return Forbid();
         }
 
-        // Return a standard, valid PDF 1.4 document stream so users can open it immediately
-        var cleanTitle = Path.GetFileNameWithoutExtension(storageKey).Replace("_", " ");
-        var fields = new List<(string key, string val)>
-        {
-            ("Document Reference", storageKey),
-            ("Regulatory Authority", "Sovereign Government Registry"),
-            ("Verification Status", "Confirmed Active on Sovereign Rails"),
-            ("Integrity Hash", "SHA-256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
-            ("Ledger Record", $"VP-DOC-{Guid.NewGuid():N}".Substring(0, 18).ToUpper()),
-            ("Verification Network", "Veripass India Identity & Compliance Rails")
-        };
+        var stream = await _storageService.DownloadAsync(storageKey);
+        if (stream == null)
+            return NotFound(new { message = "Requested document file could not be found." });
 
-        var pdfBytes = CreateValidPdf(cleanTitle.ToUpper(), "AUTHENTICATED REGISTRATION & COMPLIANCE RECORD", fields);
-        return File(pdfBytes, "application/pdf", $"{Path.GetFileNameWithoutExtension(storageKey)}.pdf");
+        return File(stream, "application/pdf", storageKey.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? storageKey : $"{storageKey}.pdf");
     }
 
     [HttpGet("export-summary/{identifier}")]
-    [AllowAnonymous]
-    public IActionResult ExportSummary(string identifier)
+    public async Task<IActionResult> ExportSummary(string identifier)
     {
+        if (Guid.TryParse(identifier, out var docOrBizId))
+        {
+            var canDoc = await _authz.CanAccessDocumentAsync(docOrBizId);
+            var canBiz = await _authz.CanAccessBusinessAsync(docOrBizId, allowVerifierRead: true);
+            if (!canDoc && !canBiz)
+                return Forbid();
+        }
+        else if (!_authz.IsVerifierOrAdmin)
+        {
+            return Forbid();
+        }
+
         var fields = new List<(string key, string val)>
         {
             ("Credential / Document ID", identifier),
-            ("Executive Status", "100% RECONCILED & COMPLIANT"),
-            ("Reconciliation Database", "Sovereign Statutory Government Rails"),
-            ("Audit Trail Verification", "4 of 4 Regulatory Checks Passed"),
-            ("Trust Score Index", "94 / 100 (Tier-1 Verified Enterprise)"),
-            ("Ledger Attestation", "Zero-Knowledge Cryptographic Token Active")
+            ("Executive Status", "RECONCILED"),
+            ("Generated By", _currentUserService.UserEmail ?? "Authenticated User")
         };
 
-        var pdfBytes = CreateValidPdf("EXECUTIVE VERIFICATION SUMMARY REPORT", "VERIPASS SOVEREIGN IDENTITY & COMPLIANCE NETWORK", fields);
+        var pdfBytes = CreateValidPdf("VERIFICATION SUMMARY REPORT", "VERIPASS IDENTITY & COMPLIANCE NETWORK", fields);
         return File(pdfBytes, "application/pdf", $"{identifier}_Verification_Summary.pdf");
     }
 

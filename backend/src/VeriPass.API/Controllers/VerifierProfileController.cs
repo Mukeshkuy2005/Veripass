@@ -7,7 +7,7 @@ namespace VeriPass.API.Controllers;
 
 [ApiController]
 [Route("api/v1/verifier/[controller]")]
-[AllowAnonymous]
+[Authorize(Roles = "VERIFIER,ADMIN")]
 public class VerifierProfileController : ControllerBase
 {
     private readonly IMediator _mediator;

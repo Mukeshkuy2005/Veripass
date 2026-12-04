@@ -113,7 +113,8 @@ public record SearchSuppliersQuery(
     string? VerificationStatus = null,
     int Page = 1,
     int PageSize = 20,
-    bool BuyerOnly = false) : IRequest<Result<List<SupplierSearchResultDto>>>;
+    bool BuyerOnly = false,
+    bool MaskPan = false) : IRequest<Result<List<SupplierSearchResultDto>>>;
 
 public class SearchSuppliersQueryHandler : IRequestHandler<SearchSuppliersQuery, Result<List<SupplierSearchResultDto>>>
 {
@@ -133,8 +134,21 @@ public class SearchSuppliersQueryHandler : IRequestHandler<SearchSuppliersQuery,
             .Include(b => b.Credentials)
                 .ThenInclude(c => c.CredentialType)
             .Include(b => b.Organization)
-            .Where(b => b.Organization == null || b.Organization.Type == OrganizationType.SUPPLIER)
             .AsQueryable();
+
+        if (request.BuyerOnly)
+        {
+            query = query.Where(b =>
+                b.Organization != null
+                && (b.Organization.Type == OrganizationType.SUPPLIER || b.Organization.Type == OrganizationType.BOTH));
+        }
+        else
+        {
+            query = query.Where(b =>
+                b.Organization == null
+                || b.Organization.Type == OrganizationType.SUPPLIER
+                || b.Organization.Type == OrganizationType.BOTH);
+        }
 
         if (!string.IsNullOrWhiteSpace(request.Query))
         {
@@ -168,10 +182,12 @@ public class SearchSuppliersQueryHandler : IRequestHandler<SearchSuppliersQuery,
             query = query.Where(b => b.VerificationStatus == vs);
         }
 
-        // Authoritative Buyer Supplier Selection Rule: Only suppliers with score > 50 are eligible to appear
+        // Authoritative Buyer Supplier Selection Rule from SupplierRiskPolicy
         if (request.BuyerOnly)
         {
-            query = query.Where(b => (b.TrustScore != null && b.TrustScore.OverallScore > 50) || (b.Passport != null && b.Passport.VerificationScore > 50));
+            query = query.Where(b =>
+                (b.TrustScore != null && b.TrustScore.OverallScore > SupplierRiskPolicy.BuyerEligibilityThreshold)
+                || (b.Passport != null && b.Passport.VerificationScore > SupplierRiskPolicy.BuyerEligibilityThreshold));
         }
 
         var results = await query
@@ -213,7 +229,7 @@ public class SearchSuppliersQueryHandler : IRequestHandler<SearchSuppliersQuery,
                 b.Description ?? "",
                 b.TrustScore?.ComplianceScore ?? 0,
                 years,
-                b.Pan,
+                request.MaskPan ? TaxIdentifierMasker.MaskPan(b.Pan) : b.Pan,
                 b.Cin,
                 b.UdyamNumber,
                 riskLevel,
@@ -225,7 +241,7 @@ public class SearchSuppliersQueryHandler : IRequestHandler<SearchSuppliersQuery,
     }
 }
 
-public record GetSupplierByIdQuery(Guid BusinessId) : IRequest<Result<SupplierSearchResultDto>>;
+public record GetSupplierByIdQuery(Guid BusinessId, bool BuyerOnly = false, bool MaskPan = false) : IRequest<Result<SupplierSearchResultDto>>;
 
 public class GetSupplierByIdQueryHandler : IRequestHandler<GetSupplierByIdQuery, Result<SupplierSearchResultDto>>
 {
@@ -238,13 +254,32 @@ public class GetSupplierByIdQueryHandler : IRequestHandler<GetSupplierByIdQuery,
 
     public async Task<Result<SupplierSearchResultDto>> Handle(GetSupplierByIdQuery request, CancellationToken cancellationToken)
     {
-        var b = await _context.Businesses
+        var query = _context.Businesses
             .Include(b => b.Addresses)
             .Include(b => b.TrustScore)
             .Include(b => b.Passport)
             .Include(b => b.Credentials)
                 .ThenInclude(c => c.CredentialType)
-            .FirstOrDefaultAsync(b => b.Id == request.BusinessId || b.OrganizationId == request.BusinessId, cancellationToken);
+            .Include(b => b.Organization)
+            .Where(b => b.Id == request.BusinessId || b.OrganizationId == request.BusinessId);
+
+        if (request.BuyerOnly)
+        {
+            query = query.Where(b =>
+                b.Organization != null
+                && (b.Organization.Type == OrganizationType.SUPPLIER || b.Organization.Type == OrganizationType.BOTH)
+                && ((b.TrustScore != null && b.TrustScore.OverallScore > SupplierRiskPolicy.BuyerEligibilityThreshold)
+                    || (b.Passport != null && b.Passport.VerificationScore > SupplierRiskPolicy.BuyerEligibilityThreshold)));
+        }
+        else
+        {
+            query = query.Where(b =>
+                b.Organization == null
+                || b.Organization.Type == OrganizationType.SUPPLIER
+                || b.Organization.Type == OrganizationType.BOTH);
+        }
+
+        var b = await query.FirstOrDefaultAsync(cancellationToken);
 
         if (b == null) return Result<SupplierSearchResultDto>.Failure("Supplier not found.");
 
@@ -279,7 +314,7 @@ public class GetSupplierByIdQueryHandler : IRequestHandler<GetSupplierByIdQuery,
             b.Description ?? "",
             b.TrustScore?.ComplianceScore ?? 0,
             years,
-            b.Pan,
+            request.MaskPan ? TaxIdentifierMasker.MaskPan(b.Pan) : b.Pan,
             b.Cin,
             b.UdyamNumber,
             riskLevel,
@@ -291,7 +326,7 @@ public class GetSupplierByIdQueryHandler : IRequestHandler<GetSupplierByIdQuery,
 }
 
 // 2. Compare Suppliers Query
-public record CompareSuppliersQuery(List<Guid> BusinessIds) : IRequest<Result<List<SupplierCompareDto>>>;
+public record CompareSuppliersQuery(List<Guid> BusinessIds, bool BuyerOnly = false, bool MaskPan = false) : IRequest<Result<List<SupplierCompareDto>>>;
 
 public class CompareSuppliersQueryHandler : IRequestHandler<CompareSuppliersQuery, Result<List<SupplierCompareDto>>>
 {
@@ -304,13 +339,32 @@ public class CompareSuppliersQueryHandler : IRequestHandler<CompareSuppliersQuer
 
     public async Task<Result<List<SupplierCompareDto>>> Handle(CompareSuppliersQuery request, CancellationToken cancellationToken)
     {
-        var businesses = await _context.Businesses
+        var query = _context.Businesses
             .Include(b => b.Addresses)
             .Include(b => b.TrustScore)
+            .Include(b => b.Passport)
             .Include(b => b.Credentials)
                 .ThenInclude(c => c.CredentialType)
-            .Where(b => request.BusinessIds.Contains(b.Id))
-            .ToListAsync(cancellationToken);
+            .Include(b => b.Organization)
+            .Where(b => request.BusinessIds.Contains(b.Id));
+
+        if (request.BuyerOnly)
+        {
+            query = query.Where(b =>
+                b.Organization != null
+                && (b.Organization.Type == OrganizationType.SUPPLIER || b.Organization.Type == OrganizationType.BOTH)
+                && ((b.TrustScore != null && b.TrustScore.OverallScore > SupplierRiskPolicy.BuyerEligibilityThreshold)
+                    || (b.Passport != null && b.Passport.VerificationScore > SupplierRiskPolicy.BuyerEligibilityThreshold)));
+        }
+        else
+        {
+            query = query.Where(b =>
+                b.Organization == null
+                || b.Organization.Type == OrganizationType.SUPPLIER
+                || b.Organization.Type == OrganizationType.BOTH);
+        }
+
+        var businesses = await query.ToListAsync(cancellationToken);
 
         var dtos = businesses.Select(b =>
         {
@@ -323,7 +377,7 @@ public class CompareSuppliersQueryHandler : IRequestHandler<CompareSuppliersQuer
                 ? (string.IsNullOrEmpty(primaryAddr.City) ? (primaryAddr.State ?? "") : $"{primaryAddr.City}, {primaryAddr.State}")
                 : "";
 
-            var score = b.TrustScore?.OverallScore ?? 0;
+            var score = b.TrustScore?.OverallScore ?? (b.Passport != null ? b.Passport.VerificationScore : 0);
             var riskLevel = SupplierRiskPolicy.DetermineRiskLevelSafe(score).ToString();
             var buyerEligible = SupplierRiskPolicy.IsEligibleForBuyer(score);
 
@@ -338,7 +392,7 @@ public class CompareSuppliersQueryHandler : IRequestHandler<CompareSuppliersQuer
                 b.TrustScore?.VerificationScore ?? 0,
                 b.TrustScore?.RiskScore ?? 0,
                 b.Gstin,
-                b.Pan,
+                request.MaskPan ? TaxIdentifierMasker.MaskPan(b.Pan) : b.Pan,
                 b.UdyamNumber,
                 b.EmployeeCount,
                 b.Credentials.Where(c => c.VerificationStatus == VerificationStatus.VERIFIED).Select(c => c.CredentialType.Name).ToList(),

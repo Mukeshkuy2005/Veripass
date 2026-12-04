@@ -1,6 +1,7 @@
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, tap, catchError, of } from 'rxjs';
+import { Observable, tap, catchError, of, throwError, shareReplay, finalize } from 'rxjs';
 import { ApiService } from '../services/api.service';
 import {
   AuthResponseDto,
@@ -17,21 +18,30 @@ import {
 })
 export class AuthService {
   private api = inject(ApiService);
+  private http = inject(HttpClient);
   private router = inject(Router);
 
   private readonly TOKEN_KEY = 'veripass_token';
+  private readonly REFRESH_TOKEN_KEY = 'veripass_refresh_token';
   private readonly USER_KEY = 'veripass_user';
+  private refreshInFlight$: Observable<AuthResponseDto> | null = null;
 
   // Angular 19 Signals for reactive state
   currentUser = signal<UserDto | null>(this.getStoredUser());
-  token = signal<string | null>(localStorage.getItem(this.TOKEN_KEY));
+  token = signal<string | null>(this.getStoredAccessToken());
 
-  isAuthenticated = computed(() => !!this.token() && !!this.currentUser());
-  currentRole = computed(() => this.currentUser()?.role || 'SUPPLIER');
+  isAuthenticated = computed(() => {
+    const t = this.token();
+    return !!t && !t.includes('demo_token') && !!this.currentUser();
+  });
+  currentRole = computed(() => this.currentUser()?.role || '');
   currentBusinessId = signal<string>(this.currentUser()?.currentOrganizationId || '');
 
   constructor() {
-    // Only stay with the registered user. Do not overwrite user session with hardcoded demo data.
+    const storedToken = this.token();
+    if (storedToken && storedToken.includes('demo_token')) {
+      this.clearLocalSession();
+    }
   }
 
   register(data: any): Observable<AuthResponseDto> {
@@ -56,83 +66,98 @@ export class AuthService {
     );
   }
 
-  resendMfaOtp(email: string): Observable<{ success: boolean; message: string }> {
-    return this.api.post<{ success: boolean; message: string }>('auth/mfa/send-otp', { email });
+  resendMfaOtp(email: string, ticket?: string): Observable<{ success: boolean; message: string }> {
+    return this.api.post<{ success: boolean; message: string }>('auth/mfa/send-otp', { email, ticket });
   }
 
   sendMfaSettingsOtp(email?: string): Observable<{ success: boolean; message: string }> {
     return this.api.post<{ success: boolean; message: string }>('auth/mfa/send-otp', { email });
   }
 
-  logout(): void {
-    localStorage.removeItem(this.TOKEN_KEY);
-    localStorage.removeItem(this.USER_KEY);
-    localStorage.removeItem('veripass_business_profile');
-    this.token.set(null);
-    this.currentUser.set(null);
+  forgotPassword(email: string): Observable<{ success: boolean }> {
+    return this.api.post<{ success: boolean }>('auth/forgot-password', { email });
+  }
+
+  resetPassword(data: { email: string; token: string; newPassword: string }): Observable<{ success: boolean }> {
+    return this.api.post<{ success: boolean }>('auth/reset-password', data);
+  }
+
+  verifyEmail(data: { email: string; token: string }): Observable<{ success: boolean }> {
+    return this.api.post<{ success: boolean }>('auth/verify-email', data);
+  }
+
+  sendOtp(phone: string): Observable<{ success: boolean }> {
+    return this.api.post<{ success: boolean }>('auth/send-otp', { phone });
+  }
+
+  verifyOtp(phone: string, otp: string): Observable<{ success: boolean }> {
+    return this.api.post<{ success: boolean }>('auth/verify-otp', { phone, otp });
+  }
+
+  isTokenExpired(token: string | null): boolean {
+    if (!token || token.includes('demo_token')) return true;
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    try {
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      const payload = JSON.parse(atob(padded));
+      if (typeof payload.exp !== 'number') return false;
+      return Date.now() >= payload.exp * 1000;
+    } catch {
+      return true;
+    }
+  }
+
+  getRefreshToken(): string | null {
+    return localStorage.getItem(this.REFRESH_TOKEN_KEY);
+  }
+
+  refreshAccessToken(): Observable<AuthResponseDto> {
+    if (this.refreshInFlight$) {
+      return this.refreshInFlight$;
+    }
+
+    const refreshToken = this.getRefreshToken();
+    if (!refreshToken) {
+      return throwError(() => new Error('No refresh token available.'));
+    }
+
+    this.refreshInFlight$ = this.api.post<AuthResponseDto>('auth/refresh', { refreshToken }).pipe(
+      tap(res => this.handleAuthSuccess(res)),
+      shareReplay(1),
+      finalize(() => {
+        this.refreshInFlight$ = null;
+      })
+    );
+
+    return this.refreshInFlight$;
+  }
+
+  clearSession(): void {
+    this.clearLocalSession();
+  }
+
+  clearSessionAndRedirect(): void {
+    this.clearLocalSession();
     this.router.navigate(['/auth/login']);
   }
 
-  switchDemoRole(role: 'SUPPLIER' | 'BUYER' | 'VERIFIER' | 'ADMIN'): void {
-    const demoUser: UserDto = {
-      id: role === 'BUYER' ? 'a1111111-0000-0000-0000-000000000001' : '99999999-0000-0000-0000-000000000001',
-      email: `${role.toLowerCase()}@veripass.in`,
-      firstName: role === 'SUPPLIER' ? 'Rajesh' : role === 'BUYER' ? 'Enterprise' : role === 'VERIFIER' ? 'Vikram' : 'Admin',
-      lastName: role === 'SUPPLIER' ? 'Sharma' : role === 'BUYER' ? 'Buyer' : role === 'VERIFIER' ? 'Iyer' : 'System',
-      role: role,
-      companyName: role === 'SUPPLIER' ? 'ABC INDUSTRIAL DYNAMICS' : 'Enterprise Buyer Corp',
-      organizationName: role === 'SUPPLIER' ? 'ABC INDUSTRIAL DYNAMICS' : 'Enterprise Buyer Corp',
-      businessType: role === 'SUPPLIER' ? 'Private Limited Company' : 'Public Limited Company',
-      currentOrganizationId: role === 'BUYER' ? 'b1111111-0000-0000-0000-000000000001' : '88888888-0000-0000-0000-000000000001',
-      permissions: ['*']
-    };
+  logout(): void {
+    const refreshToken = this.getRefreshToken();
+    const accessToken = this.token();
 
-    const dummyToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo_token';
-    localStorage.setItem(this.TOKEN_KEY, dummyToken);
-    localStorage.setItem(this.USER_KEY, JSON.stringify(demoUser));
-    this.token.set(dummyToken);
-    this.currentUser.set(demoUser);
-    this.currentBusinessId.set(demoUser.currentOrganizationId || '');
-  }
+    this.clearLocalSession();
 
-  setMockSession(role: string): void {
-    const r = role.toUpperCase() as 'SUPPLIER' | 'BUYER' | 'VERIFIER' | 'ADMIN';
-    this.switchDemoRole(r || 'BUYER');
-  }
-
-  registerUserWithRole(
-    role: 'SUPPLIER' | 'BUYER' | 'VERIFIER' | 'ADMIN',
-    details: {
-      email: string;
-      fullName: string;
-      companyName?: string;
-      entityType?: string;
-      mobileNumber?: string;
+    if (accessToken && !accessToken.includes('demo_token')) {
+      const headers = new HttpHeaders({ Authorization: `Bearer ${accessToken}` });
+      this.http
+        .post(`${this.api.baseUrl}/auth/logout`, { refreshToken }, { headers })
+        .pipe(catchError(() => of(null)))
+        .subscribe();
     }
-  ): void {
-    const parts = (details.fullName || 'User').trim().split(' ');
-    const firstName = parts[0] || 'User';
-    const lastName = parts.slice(1).join(' ') || (role === 'SUPPLIER' ? 'Business' : role);
 
-    const newUser: UserDto = {
-      id: 'usr-' + Date.now(),
-      email: details.email || `${role.toLowerCase()}@veripass.in`,
-      firstName: firstName,
-      lastName: lastName,
-      phone: details.mobileNumber,
-      companyName: details.companyName,
-      organizationName: details.companyName,
-      businessType: details.entityType,
-      role: role,
-      currentOrganizationId: 'org-' + Date.now(),
-      permissions: ['*']
-    };
-
-    const dummyToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo_token';
-    localStorage.setItem(this.TOKEN_KEY, dummyToken);
-    localStorage.setItem(this.USER_KEY, JSON.stringify(newUser));
-    this.token.set(dummyToken);
-    this.currentUser.set(newUser);
+    this.router.navigate(['/auth/login']);
   }
 
   changePassword(currentPassword: string | null, newPassword: string): Observable<{ success: boolean; message: string }> {
@@ -171,28 +196,14 @@ export class AuthService {
 
   updateProfile(data: { fullName: string; email: string; phone?: string }): Observable<UserDto> {
     const current = this.currentUser();
+    if (!current || !this.isAuthenticated()) {
+      return throwError(() => new Error('Authentication required.'));
+    }
+
     const parts = (data.fullName || '').trim().split(' ');
-    const firstName = parts[0] || (current ? current.firstName : 'User');
-    const lastName = parts.slice(1).join(' ') || (current ? current.lastName : '');
+    const firstName = parts[0] || current.firstName;
+    const lastName = parts.slice(1).join(' ') || current.lastName || '';
 
-    // Optimistically update the signal and localStorage immediately so the whole window (sidebar, topbar, tabs) updates instantaneously
-    const updatedUser: UserDto = {
-      ...(current || {
-        id: '99999999-0000-0000-0000-000000000001',
-        role: 'SUPPLIER',
-        permissions: ['*']
-      }),
-      firstName,
-      lastName,
-      fullName: data.fullName.trim(),
-      email: data.email.trim(),
-      phone: data.phone?.trim()
-    };
-
-    this.currentUser.set(updatedUser);
-    localStorage.setItem(this.USER_KEY, JSON.stringify(updatedUser));
-
-    // Call backend API to persist to PostgreSQL database
     return this.api.put<UserDto>('auth/profile', {
       fullName: data.fullName.trim(),
       email: data.email.trim(),
@@ -201,15 +212,16 @@ export class AuthService {
       tap((saved) => {
         if (saved) {
           const finalUser: UserDto = {
-            ...updatedUser,
+            ...current,
             ...saved,
-            fullName: `${saved.firstName || ''} ${saved.lastName || ''}`.trim() || data.fullName.trim()
+            firstName: saved.firstName || firstName,
+            lastName: saved.lastName ?? lastName,
+            fullName: `${saved.firstName || firstName} ${saved.lastName ?? lastName}`.trim()
           };
           this.currentUser.set(finalUser);
           localStorage.setItem(this.USER_KEY, JSON.stringify(finalUser));
         }
-      }),
-      catchError(() => of(updatedUser))
+      })
     );
   }
 
@@ -255,6 +267,11 @@ export class AuthService {
 
   private handleAuthSuccess(res: AuthResponseDto): void {
     localStorage.setItem(this.TOKEN_KEY, res.accessToken);
+    if (res.refreshToken) {
+      localStorage.setItem(this.REFRESH_TOKEN_KEY, res.refreshToken);
+    } else {
+      localStorage.removeItem(this.REFRESH_TOKEN_KEY);
+    }
     const user: UserDto = {
       id: res.userId,
       email: res.email,
@@ -276,6 +293,27 @@ export class AuthService {
     }
   }
 
+  private clearLocalSession(): void {
+    localStorage.removeItem(this.TOKEN_KEY);
+    localStorage.removeItem(this.REFRESH_TOKEN_KEY);
+    localStorage.removeItem(this.USER_KEY);
+    localStorage.removeItem('veripass_business_profile');
+    this.token.set(null);
+    this.currentUser.set(null);
+    this.currentBusinessId.set('');
+  }
+
+  private getStoredAccessToken(): string | null {
+    const token = localStorage.getItem(this.TOKEN_KEY);
+    if (token && token.includes('demo_token')) {
+      localStorage.removeItem(this.TOKEN_KEY);
+      localStorage.removeItem(this.REFRESH_TOKEN_KEY);
+      localStorage.removeItem(this.USER_KEY);
+      return null;
+    }
+    return token;
+  }
+
   private getStoredUser(): UserDto | null {
     const data = localStorage.getItem(this.USER_KEY);
     if (!data) return null;
@@ -284,6 +322,7 @@ export class AuthService {
       if (user && (user.email === 'buyer@veripass.in' || user.email === 'supplier@veripass.in' || user.id?.startsWith('a1111111') || user.id?.startsWith('99999999') || user.companyName === 'Tata Industries Pvt Ltd')) {
         localStorage.removeItem(this.USER_KEY);
         localStorage.removeItem(this.TOKEN_KEY);
+        localStorage.removeItem(this.REFRESH_TOKEN_KEY);
         return null;
       }
       return user;

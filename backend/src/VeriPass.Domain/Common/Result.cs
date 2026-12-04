@@ -1,9 +1,13 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace VeriPass.Domain.Common;
 
 public class Result
 {
+    [MemberNotNullWhen(false, nameof(Error))]
     public bool IsSuccess { get; }
     public string? Error { get; }
+    [MemberNotNullWhen(true, nameof(Error))]
     public bool IsFailure => !IsSuccess;
 
     protected Result(bool isSuccess, string? error)

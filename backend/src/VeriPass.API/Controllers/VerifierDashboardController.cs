@@ -6,7 +6,7 @@ using VeriPass.Application.Verification;
 namespace VeriPass.API.Controllers;
 
 [ApiController]
-[AllowAnonymous]
+[Authorize(Roles = "VERIFIER,ADMIN")]
 public class VerifierDashboardController : ControllerBase
 {
     private readonly IMediator _mediator;

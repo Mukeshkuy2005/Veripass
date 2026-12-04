@@ -10,18 +10,35 @@ namespace VeriPass.API.Controllers;
 [ApiController]
 [Route("api/v1/buyers/{buyerId}")]
 [Route("api/buyers/{buyerId}")]
-[Authorize]
+[Authorize(Roles = "BUYER,ADMIN")]
 public class BuyerTrustScoresController : ControllerBase
 {
     private readonly IMediator _mediator;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IResourceAuthorizationService? _authz;
 
     public BuyerTrustScoresController(
         IMediator mediator,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IResourceAuthorizationService? authz = null)
     {
         _mediator = mediator;
         _currentUserService = currentUserService;
+        _authz = authz;
+    }
+
+    private IActionResult? CheckBuyerAccess(Guid resolvedBuyerId)
+    {
+        if (_authz?.IsAdmin == true)
+            return null;
+
+        if (!_currentUserService.OrganizationId.HasValue)
+            return Unauthorized();
+
+        if (_currentUserService.OrganizationId.Value != resolvedBuyerId)
+            return Forbid();
+
+        return null;
     }
 
     private Guid ResolveBuyerId(string buyerId)
@@ -50,6 +67,7 @@ public class BuyerTrustScoresController : ControllerBase
         {
             return BadRequest(new { message = "Invalid buyer organization identifier." });
         }
+        if (CheckBuyerAccess(resolvedBuyerId) is { } denied) return denied;
 
         var result = await _mediator.Send(new GetBuyerVerificationProfileQuery(resolvedBuyerId));
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { message = result.Error });
@@ -70,6 +88,7 @@ public class BuyerTrustScoresController : ControllerBase
         {
             return BadRequest(new { message = "Invalid buyer organization identifier." });
         }
+        if (CheckBuyerAccess(resolvedBuyerId) is { } denied) return denied;
 
         // Server-Side Validation
         if (request == null || request.Requirements == null || request.Requirements.Count == 0)
@@ -126,6 +145,7 @@ public class BuyerTrustScoresController : ControllerBase
         {
             return BadRequest(new { message = "Invalid buyer organization identifier." });
         }
+        if (CheckBuyerAccess(resolvedBuyerId) is { } denied) return denied;
 
         var result = await _mediator.Send(new GetBuyerTrustScoreQuery(resolvedBuyerId, supplierId));
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });
@@ -144,6 +164,7 @@ public class BuyerTrustScoresController : ControllerBase
         {
             return BadRequest(new { message = "Invalid buyer organization identifier." });
         }
+        if (CheckBuyerAccess(resolvedBuyerId) is { } denied) return denied;
 
         if (request == null || request.SupplierIds == null || request.SupplierIds.Count == 0)
         {
@@ -172,6 +193,7 @@ public class BuyerTrustScoresController : ControllerBase
         {
             return BadRequest(new { message = "Invalid buyer organization identifier." });
         }
+        if (CheckBuyerAccess(resolvedBuyerId) is { } denied) return denied;
 
         var result = await _mediator.Send(new GetBuyerTrustScoreHistoryQuery(resolvedBuyerId, supplierId));
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });

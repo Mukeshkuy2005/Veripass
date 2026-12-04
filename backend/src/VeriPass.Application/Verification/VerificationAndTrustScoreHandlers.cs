@@ -677,6 +677,8 @@ public class GetVerificationCaseQueryHandler : IRequestHandler<GetVerificationCa
 
         var concurrencyToken = (c.UpdatedAt?.Ticks ?? c.CreatedAt.Ticks).ToString();
 
+        var verificationType = string.IsNullOrWhiteSpace(c.VerificationType) ? vType : c.VerificationType;
+
         var dto = new VerificationCaseDetailDto(
             c.Id,
             caseNumber,
@@ -684,7 +686,7 @@ public class GetVerificationCaseQueryHandler : IRequestHandler<GetVerificationCa
             c.Business.LegalName,
             c.Business.Gstin,
             c.Business.Pan,
-            c.VerificationType,
+            verificationType,
             c.Status.ToString(),
             c.Priority,
             c.FinalDecision.ToString(),

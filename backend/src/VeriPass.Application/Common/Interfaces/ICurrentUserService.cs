@@ -8,4 +8,5 @@ public interface ICurrentUserService
     IReadOnlyList<string> Roles { get; }
     IReadOnlyList<string> Permissions { get; }
     bool IsAuthenticated { get; }
+    string? ClientIpAddress => null;
 }

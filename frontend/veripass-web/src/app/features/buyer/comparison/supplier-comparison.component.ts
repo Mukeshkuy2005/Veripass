@@ -51,6 +51,9 @@ export class SupplierComparisonComponent implements OnInit {
 
   comparedSuppliers = signal<ComparisonItem[]>([]);
   isLoading = signal<boolean>(false);
+  errorStatus = signal<number | null>(null);
+  errorMessage = signal<string | null>(null);
+  lastRequestedIds = signal<string[]>([]);
   toastMessage = signal<string | null>(null);
   toastType = signal<'success' | 'info' | 'warning'>('success');
 
@@ -145,6 +148,10 @@ export class SupplierComparisonComponent implements OnInit {
   }
 
   loadComparisonData(ids: string[]): void {
+    this.errorStatus.set(null);
+    this.errorMessage.set(null);
+    this.lastRequestedIds.set(ids);
+
     if (ids.length === 0) {
       this.comparedSuppliers.set([]);
       return;
@@ -159,6 +166,8 @@ export class SupplierComparisonComponent implements OnInit {
     this.http.get<any>(`${this.apiUrl}/suppliers/compare?businessIds=${queryParam}`).subscribe({
       next: (res) => {
         this.isLoading.set(false);
+        this.errorStatus.set(null);
+        this.errorMessage.set(null);
         const dtos: any[] = Array.isArray(res) ? res : (res?.value || []);
 
         if (dtos && dtos.length > 0) {
@@ -172,10 +181,27 @@ export class SupplierComparisonComponent implements OnInit {
       },
       error: (err) => {
         this.isLoading.set(false);
-        console.warn('Backend compare API notice:', err);
-        this.fallbackFromCatalog(ids);
+        this.comparedSuppliers.set([]);
+        const status = err?.status ?? 0;
+        this.errorStatus.set(status);
+        if (status === 401) {
+          this.errorMessage.set('Authentication required. Please sign in to compare suppliers.');
+        } else if (status === 403) {
+          this.errorMessage.set('Access denied: only authorized buyer, verifier, or administrator accounts can compare suppliers.');
+        } else if (status === 404) {
+          this.errorMessage.set('One or more requested suppliers were not found or are not eligible for buyer comparison.');
+        } else {
+          this.errorMessage.set('Unable to load supplier comparison data due to a service error. Please try again.');
+        }
       }
     });
+  }
+
+  retryComparison(): void {
+    const ids = this.lastRequestedIds();
+    if (ids.length > 0) {
+      this.loadComparisonData(ids);
+    }
   }
 
   private resolveToGuid(id: string): string {

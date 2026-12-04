@@ -18,7 +18,7 @@
           <div *ngIf="errorMessage()" style="margin-bottom: 16px; padding: 12px; background: #FEF2F2; border: 1px solid #FCA5A5; color: #DC2626; border-radius: 8px; font-size: 13px;">
             {{ errorMessage() }}
           </div>
-          <form (ngSubmit)="onSubmit()" class="login-form">
+          <form *ngIf="!mfaRequired()" (ngSubmit)="onSubmit()" class="login-form">
             <div class="form-group">
               <label class="form-label">Work Email</label>
               <input
@@ -33,7 +33,7 @@
             <div class="form-group">
               <div class="label-row">
                 <label class="form-label">Password</label>
-                <a routerLink="/help" class="forgot-link">Forgot password?</a>
+                <a routerLink="/auth/forgot-password" class="forgot-link">Forgot password?</a>
               </div>
               <div class="pwd-box">
                 <input
@@ -58,6 +58,28 @@
 
             <button type="submit" class="btn-signin" [disabled]="loading()">
               <span *ngIf="!loading()">Sign In</span>
+              <span *ngIf="loading()">Authenticating...</span>
+            </button>
+          </form>
+
+          <form *ngIf="mfaRequired()" (ngSubmit)="verifyMfaCode()" class="login-form">
+            <div class="form-group">
+              <label class="form-label">6-Digit Verification Code</label>
+              <input
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                class="form-control"
+                placeholder="Enter 6-digit code sent to your email"
+                [(ngModel)]="mfaCode"
+                name="mfaCode"
+                required />
+            </div>
+            <button type="submit" class="btn-signin" [disabled]="loading() || mfaCode.trim().length !== 6">
+              <span *ngIf="!loading()">Verify &amp; Sign In</span>
+              <span *ngIf="loading()">Verifying...</span>
+            </button>
+          </form>
               <span *ngIf="loading()">Authenticating with SSO...</span>
             </button>
           </form>

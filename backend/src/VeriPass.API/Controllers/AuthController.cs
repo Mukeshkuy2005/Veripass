@@ -98,7 +98,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPut("profile")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<IActionResult> UpdateProfile([FromBody] UpdateCurrentUserProfileCommand command)
     {
         var result = await _mediator.Send(command);
@@ -106,7 +106,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("change-password")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
     {
         var result = await _mediator.Send(new ChangePasswordCommand(request.CurrentPassword, request.NewPassword));
@@ -114,7 +114,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("mfa/toggle")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<IActionResult> ToggleMfa([FromBody] ToggleMfaCommand command)
     {
         var result = await _mediator.Send(command);
@@ -125,7 +125,7 @@ public class AuthController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> SendMfaOtp([FromBody] SendMfaOtpRequest? request)
     {
-        var result = await _mediator.Send(new SendMfaOtpCommand(request?.Email));
+        var result = await _mediator.Send(new SendMfaOtpCommand(request?.Email, request?.Ticket));
         return result.IsSuccess
             ? Ok(new { success = true, message = "Verification code dispatched to your Gmail." })
             : BadRequest(new { message = result.Error });
@@ -136,11 +136,11 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> VerifyMfaLogin([FromBody] VerifyMfaLoginRequest request)
     {
         var result = await _mediator.Send(new VerifyMfaLoginCommand(request.Email, request.Code, request.Ticket));
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(new { message = result.Error });
+        return result.IsSuccess ? Ok(result.Value) : Unauthorized(new { message = result.Error });
     }
 
     [HttpPost("sessions/revoke")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<IActionResult> RevokeSession([FromBody] RevokeSessionCommand command)
     {
         var result = await _mediator.Send(command);
@@ -154,6 +154,6 @@ public class AuthController : ControllerBase
     public record SendOtpRequest(string Phone);
     public record VerifyOtpRequest(string Phone, string Otp);
     public record ChangePasswordRequest(string? CurrentPassword, string NewPassword);
-    public record SendMfaOtpRequest(string? Email);
+    public record SendMfaOtpRequest(string? Email, string? Ticket = null);
     public record VerifyMfaLoginRequest(string Email, string Code, string? Ticket);
 }

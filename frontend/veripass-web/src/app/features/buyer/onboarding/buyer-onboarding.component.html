@@ -538,7 +538,14 @@
                   </div>
                 }
 
-                @if (!isSearchingSuppliers() && supplierSearchResults().length === 0) {
+                @if (!isSearchingSuppliers() && supplierSearchError()) {
+                  <div class="alert alert-danger" role="alert">
+                    <span>{{ supplierSearchError() }}</span>
+                    @if (supplierSearchErrorStatus() !== 403 && supplierSearchErrorStatus() !== 401) {
+                      <button type="button" class="btn btn-sm btn-outline-danger" (click)="executeSupplierSearch()">Retry</button>
+                    }
+                  </div>
+                } @else if (!isSearchingSuppliers() && supplierSearchResults().length === 0) {
                   <div class="no-supplier-match">
                     No suppliers match your query. Try searching by company name or GSTIN.
                   </div>

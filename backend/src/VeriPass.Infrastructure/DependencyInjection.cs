@@ -51,6 +51,7 @@ public static class DependencyInjection
         // Identity & Security
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddScoped<IResourceAuthorizationService, ResourceAuthorizationService>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddScoped<IAuditService, VeriPass.Infrastructure.Services.AuditService>();

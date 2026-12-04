@@ -20,13 +20,7 @@ public class CurrentUserService : ICurrentUserService
         {
             var idClaim = _httpContextAccessor.HttpContext?.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value
                           ?? _httpContextAccessor.HttpContext?.User?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
-            if (Guid.TryParse(idClaim, out var id)) return id;
-            if (_httpContextAccessor.HttpContext?.Request?.Headers.TryGetValue("X-User-Id", out var hVal) == true &&
-                Guid.TryParse(hVal, out var hId))
-            {
-                return hId;
-            }
-            return null;
+            return Guid.TryParse(idClaim, out var id) ? id : null;
         }
     }
 
@@ -35,13 +29,7 @@ public class CurrentUserService : ICurrentUserService
         get
         {
             var orgClaim = _httpContextAccessor.HttpContext?.User?.FindFirst("org_id")?.Value;
-            if (Guid.TryParse(orgClaim, out var id)) return id;
-            if (_httpContextAccessor.HttpContext?.Request?.Headers.TryGetValue("X-Organization-Id", out var headerVal) == true &&
-                Guid.TryParse(headerVal, out var headerId))
-            {
-                return headerId;
-            }
-            return null;
+            return Guid.TryParse(orgClaim, out var id) ? id : null;
         }
     }
 
@@ -50,8 +38,13 @@ public class CurrentUserService : ICurrentUserService
         ?? _httpContextAccessor.HttpContext?.User?.FindFirst(JwtRegisteredClaimNames.Email)?.Value;
 
     public IReadOnlyList<string> Roles =>
-        _httpContextAccessor.HttpContext?.User?.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList()
-        ?? new List<string>();
+        (_httpContextAccessor.HttpContext?.User?.Claims ?? Enumerable.Empty<Claim>())
+            .Where(c =>
+                (c.Type == ClaimTypes.Role || string.Equals(c.Type, "role", StringComparison.OrdinalIgnoreCase))
+                && !string.IsNullOrWhiteSpace(c.Value))
+            .Select(c => c.Value.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     public IReadOnlyList<string> Permissions =>
         _httpContextAccessor.HttpContext?.User?.FindAll("permission").Select(c => c.Value).ToList()
@@ -59,4 +52,7 @@ public class CurrentUserService : ICurrentUserService
 
     public bool IsAuthenticated =>
         _httpContextAccessor.HttpContext?.User?.Identity?.IsAuthenticated ?? false;
+
+    public string? ClientIpAddress =>
+        _httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString();
 }

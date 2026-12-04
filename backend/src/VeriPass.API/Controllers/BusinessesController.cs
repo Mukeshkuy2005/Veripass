@@ -27,24 +27,30 @@ public class BusinessesController : ControllerBase
     private readonly IApplicationDbContext _context;
     private readonly ILogger<BusinessesController> _logger;
     private readonly IAuditService _auditService;
+    private readonly IResourceAuthorizationService _authz;
 
     public BusinessesController(
         IMediator mediator,
         ICurrentUserService currentUserService,
         IApplicationDbContext context,
         ILogger<BusinessesController> logger,
-        IAuditService auditService)
+        IAuditService auditService,
+        IResourceAuthorizationService authz)
     {
         _mediator = mediator;
         _currentUserService = currentUserService;
         _context = context;
         _logger = logger;
         _auditService = auditService;
+        _authz = authz;
     }
 
     [HttpPost]
     public async Task<IActionResult> CreateBusiness([FromBody] CreateBusinessCommand command)
     {
+        if (command.OrganizationId != Guid.Empty && !await _authz.CanAccessOrganizationAsync(command.OrganizationId))
+            return Forbid();
+
         var result = await _mediator.Send(command);
         return result.IsSuccess ? Ok(new { businessId = result.Value }) : BadRequest(new { message = result.Error });
     }
@@ -83,7 +89,7 @@ public class BusinessesController : ControllerBase
             if (biz != null) return biz;
         }
 
-        if (_currentUserService.OrganizationId.HasValue)
+        if (_currentUserService.OrganizationId.HasValue && (string.IsNullOrWhiteSpace(id) || id == "current" || id == "my"))
         {
             var orgId = _currentUserService.OrganizationId.Value;
             var biz = await _context.Businesses
@@ -97,21 +103,6 @@ public class BusinessesController : ControllerBase
             if (biz != null) return biz;
         }
 
-        // Development/Demo fallback: if no business found and current request is for "my" or "current" or null, return primary business
-        if (string.IsNullOrWhiteSpace(id) || id == "current" || id == "my" || id.StartsWith("biz-"))
-        {
-            var fallback = await _context.Businesses
-                .Include(b => b.Passport)
-                .Include(b => b.Addresses)
-                .Include(b => b.Directors)
-                .Include(b => b.BankAccounts)
-                .Include(b => b.TrustScore)
-                .Include(b => b.Organization)
-                .OrderBy(b => b.CreatedAt)
-                .FirstOrDefaultAsync(HttpContext.RequestAborted);
-            if (fallback != null) return fallback;
-        }
-
         return null;
     }
 
@@ -119,7 +110,7 @@ public class BusinessesController : ControllerBase
     [HttpGet("current")]
     public async Task<IActionResult> GetCurrentBusiness()
     {
-        var business = await ResolveBusinessAsync(null);
+        var business = await ResolveBusinessAsync("my");
         if (business == null)
             return NotFound(new { message = "No registered business found for current session." });
 
@@ -128,14 +119,15 @@ public class BusinessesController : ControllerBase
     }
 
     [HttpGet("{id}")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetBusiness(string id)
     {
         var business = await ResolveBusinessAsync(id);
-        var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
-        if (targetBusinessId == Guid.Empty) return NotFound(new { message = "Business not found." });
+        if (business == null) return NotFound(new { message = "Business not found." });
 
-        var result = await _mediator.Send(new GetBusinessProfileQuery(targetBusinessId));
+        if (!await _authz.CanAccessBusinessAsync(business.Id, allowVerifierRead: true, allowBuyerRead: true))
+            return Forbid();
+
+        var result = await _mediator.Send(new GetBusinessProfileQuery(business.Id));
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });
     }
 
@@ -143,10 +135,12 @@ public class BusinessesController : ControllerBase
     public async Task<IActionResult> GetDashboard(string id)
     {
         var business = await ResolveBusinessAsync(id);
-        var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
-        if (targetBusinessId == Guid.Empty) return NotFound(new { message = "Business not found." });
+        if (business == null) return NotFound(new { message = "Business not found." });
 
-        var result = await _mediator.Send(new GetBusinessDashboardQuery(targetBusinessId));
+        if (!await _authz.CanAccessBusinessAsync(business.Id, allowVerifierRead: true, allowBuyerRead: false))
+            return Forbid();
+
+        var result = await _mediator.Send(new GetBusinessDashboardQuery(business.Id));
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });
     }
 
@@ -156,6 +150,9 @@ public class BusinessesController : ControllerBase
         var business = await ResolveBusinessAsync(id);
         var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : command.BusinessId);
         if (targetBusinessId == Guid.Empty) return BadRequest(new { message = "Invalid business ID." });
+
+        if (!await _authz.CanAccessBusinessAsync(targetBusinessId))
+            return Forbid();
 
         var effectiveCommand = command with { BusinessId = targetBusinessId };
         var result = await _mediator.Send(effectiveCommand);
@@ -168,6 +165,9 @@ public class BusinessesController : ControllerBase
         var business = await ResolveBusinessAsync(id);
         var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : command.BusinessId);
         if (targetBusinessId == Guid.Empty) return BadRequest(new { message = "Invalid business ID." });
+
+        if (!await _authz.CanAccessBusinessAsync(targetBusinessId))
+            return Forbid();
 
         var effectiveCommand = command with { BusinessId = targetBusinessId };
         var result = await _mediator.Send(effectiveCommand);
@@ -182,6 +182,9 @@ public class BusinessesController : ControllerBase
         var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
         if (targetBusinessId == Guid.Empty) return BadRequest(new { message = "Invalid business ID." });
 
+        if (!await _authz.CanAccessBusinessAsync(targetBusinessId))
+            return Forbid();
+
         var result = await _mediator.Send(new AddDirectorCommand(targetBusinessId, request.FullName, request.Designation, request.Din, request.Pan));
         return result.IsSuccess ? Ok(new { directorId = result.Value }) : BadRequest(new { message = result.Error });
     }
@@ -193,6 +196,9 @@ public class BusinessesController : ControllerBase
         var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
         if (targetBusinessId == Guid.Empty) return BadRequest(new { message = "Invalid business ID." });
 
+        if (!await _authz.CanAccessBusinessAsync(targetBusinessId, allowVerifierRead: true))
+            return Forbid();
+
         var result = await _mediator.Send(new GetDirectorsQuery(targetBusinessId));
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { message = result.Error });
     }
@@ -200,6 +206,9 @@ public class BusinessesController : ControllerBase
     [HttpPut("{id}/directors/{directorId}")]
     public async Task<IActionResult> UpdateDirector(string id, Guid directorId, [FromBody] UpdateDirectorRequest request)
     {
+        if (!await _authz.CanAccessDirectorAsync(directorId))
+            return Forbid();
+
         var result = await _mediator.Send(new UpdateDirectorCommand(directorId, request.FullName, request.Designation, request.Din));
         return result.IsSuccess ? Ok(new { success = true }) : BadRequest(new { message = result.Error });
     }
@@ -207,6 +216,9 @@ public class BusinessesController : ControllerBase
     [HttpDelete("{id}/directors/{directorId}")]
     public async Task<IActionResult> DeleteDirector(string id, Guid directorId)
     {
+        if (!await _authz.CanAccessDirectorAsync(directorId))
+            return Forbid();
+
         var result = await _mediator.Send(new DeleteDirectorCommand(directorId));
         return result.IsSuccess ? Ok(new { success = true }) : BadRequest(new { message = result.Error });
     }
@@ -219,6 +231,9 @@ public class BusinessesController : ControllerBase
         var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
         if (targetBusinessId == Guid.Empty) return BadRequest(new { message = "Invalid business ID." });
 
+        if (!await _authz.CanAccessBusinessAsync(targetBusinessId))
+            return Forbid();
+
         var result = await _mediator.Send(new AddBankAccountCommand(targetBusinessId, request.AccountHolderName, request.BankName, request.AccountNumber, request.Ifsc, request.AccountType));
         return result.IsSuccess ? Ok(new { accountId = result.Value }) : BadRequest(new { message = result.Error });
     }
@@ -230,25 +245,28 @@ public class BusinessesController : ControllerBase
         var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
         if (targetBusinessId == Guid.Empty) return BadRequest(new { message = "Invalid business ID." });
 
+        if (!await _authz.CanAccessBusinessAsync(targetBusinessId, allowVerifierRead: true))
+            return Forbid();
+
         var result = await _mediator.Send(new GetBankAccountsQuery(targetBusinessId));
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { message = result.Error });
     }
 
     // Documents & Credentials
     [HttpGet("{id}/documents")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetDocuments(string id)
     {
         var business = await ResolveBusinessAsync(id);
-        var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
-        if (targetBusinessId == Guid.Empty) return NotFound(new { message = "Business not found." });
+        if (business == null) return NotFound(new { message = "Business not found." });
 
-        var result = await _mediator.Send(new GetBusinessDocumentsQuery(targetBusinessId));
+        if (!await _authz.CanAccessBusinessAsync(business.Id, allowVerifierRead: true))
+            return Forbid();
+
+        var result = await _mediator.Send(new GetBusinessDocumentsQuery(business.Id));
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });
     }
 
     [HttpPost("{id}/documents")]
-    [AllowAnonymous]
     [Consumes("multipart/form-data")]
     public async Task<IActionResult> UploadDocument(
         string id, 
@@ -262,6 +280,9 @@ public class BusinessesController : ControllerBase
         var business = await ResolveBusinessAsync(id);
         var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
         if (targetBusinessId == Guid.Empty) return BadRequest(new { message = "Invalid business ID." });
+
+        if (!await _authz.CanAccessBusinessAsync(targetBusinessId))
+            return Forbid();
 
         if (file == null || file.Length == 0)
             return BadRequest(new { message = "File cannot be empty." });
@@ -311,55 +332,58 @@ public class BusinessesController : ControllerBase
     }
 
     [HttpGet("{id}/passport")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetPassport(string id)
     {
         var business = await ResolveBusinessAsync(id);
-        var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
-        if (targetBusinessId == Guid.Empty) return NotFound(new { message = "Business not found." });
+        if (business == null) return NotFound(new { message = "Business not found." });
 
-        var result = await _mediator.Send(new GetBusinessPassportQuery(targetBusinessId));
-        if (result.IsSuccess)
+        if (!await _authz.CanAccessBusinessAsync(business.Id, allowVerifierRead: true, allowBuyerRead: true))
+            return Forbid();
+
+        var result = await _mediator.Send(new GetBusinessPassportQuery(business.Id));
+        if (!result.IsSuccess || result.Value == null)
+            return NotFound(new { message = result.Error ?? "Business passport not found." });
+
+        if (_currentUserService.OrganizationId.HasValue && _currentUserService.UserId.HasValue)
         {
-            if (_currentUserService.OrganizationId.HasValue && _currentUserService.UserId.HasValue)
-            {
-                await _auditService.RecordAsync(new RecordAuditOptions(
-                    Action: "PASSPORT_VIEWED",
-                    Category: "PASSPORT",
-                    TargetType: "BUSINESS_PASSPORT",
-                    TargetId: result.Value.PassportNumber ?? id,
-                    TargetName: result.Value.BusinessName ?? "Sovereign Passport Dossier",
-                    Result: "SUCCESS",
-                    OverrideOrganizationId: _currentUserService.OrganizationId.Value,
-                    OverrideUserId: _currentUserService.UserId.Value
-                ));
-            }
+            await _auditService.RecordAsync(new RecordAuditOptions(
+                Action: "PASSPORT_VIEWED",
+                Category: "PASSPORT",
+                TargetType: "BUSINESS_PASSPORT",
+                TargetId: result.Value.PassportNumber ?? id,
+                TargetName: result.Value.BusinessName ?? "Sovereign Passport Dossier",
+                Result: "SUCCESS",
+                OverrideOrganizationId: _currentUserService.OrganizationId.Value,
+                OverrideUserId: _currentUserService.UserId.Value
+            ));
         }
 
-        return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });
+        return Ok(result.Value);
     }
 
     [HttpPost("{id}/passport/generate")]
-    [AllowAnonymous]
     public async Task<IActionResult> GeneratePassport(string id)
     {
         var business = await ResolveBusinessAsync(id);
-        var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
-        if (targetBusinessId == Guid.Empty) return BadRequest(new { message = "Business not found." });
+        if (business == null) return NotFound(new { message = "Business not found." });
 
-        var result = await _mediator.Send(new GeneratePassportCommand(targetBusinessId));
+        if (!await _authz.CanAccessBusinessAsync(business.Id))
+            return Forbid();
+
+        var result = await _mediator.Send(new GeneratePassportCommand(business.Id));
         return result.IsSuccess ? Ok(result.Value) : BadRequest(new { message = result.Error });
     }
 
     [HttpGet("{id}/trust-score")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetTrustScore(string id)
     {
         var business = await ResolveBusinessAsync(id);
-        var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
-        if (targetBusinessId == Guid.Empty) return NotFound(new { message = "Business not found." });
+        if (business == null) return NotFound(new { message = "Business not found." });
 
-        var result = await _mediator.Send(new VeriPass.Application.Verification.GetTrustScoreQuery(targetBusinessId));
+        if (!await _authz.CanAccessBusinessAsync(business.Id, allowVerifierRead: true, allowBuyerRead: true))
+            return Forbid();
+
+        var result = await _mediator.Send(new VeriPass.Application.Verification.GetTrustScoreQuery(business.Id));
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });
     }
 
@@ -367,10 +391,12 @@ public class BusinessesController : ControllerBase
     public async Task<IActionResult> GetComplianceEvents(string id)
     {
         var business = await ResolveBusinessAsync(id);
-        var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
-        if (targetBusinessId == Guid.Empty) return NotFound(new { message = "Business not found." });
+        if (business == null) return NotFound(new { message = "Business not found." });
 
-        var result = await _mediator.Send(new GetComplianceEventsQuery(targetBusinessId));
+        if (!await _authz.CanAccessBusinessAsync(business.Id, allowVerifierRead: true))
+            return Forbid();
+
+        var result = await _mediator.Send(new GetComplianceEventsQuery(business.Id));
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });
     }
 
@@ -378,19 +404,23 @@ public class BusinessesController : ControllerBase
     public async Task<IActionResult> GetVerificationRequests(string id)
     {
         var business = await ResolveBusinessAsync(id);
-        var targetBusinessId = business?.Id ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty);
-        if (targetBusinessId == Guid.Empty) return NotFound(new { message = "Business not found." });
+        if (business == null) return NotFound(new { message = "Business not found." });
 
-        var result = await _mediator.Send(new GetVerificationRequestsQuery(targetBusinessId));
+        if (!await _authz.CanAccessBusinessAsync(business.Id, allowVerifierRead: true))
+            return Forbid();
+
+        var result = await _mediator.Send(new GetVerificationRequestsQuery(business.Id));
         return result.IsSuccess ? Ok(result.Value) : NotFound(new { message = result.Error });
     }
 
     [HttpGet("{id}/privacy")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetPrivacySettings(string id)
     {
         var business = await ResolveBusinessAsync(id);
         if (business == null) return NotFound(new { message = "Business not found." });
+
+        if (!await _authz.CanAccessBusinessAsync(business.Id))
+            return Forbid();
 
         if (business.Passport != null && !string.IsNullOrWhiteSpace(business.Passport.PrivacyPreferences))
         {
@@ -520,11 +550,13 @@ public class BusinessesController : ControllerBase
     }
 
     [HttpPut("{id}/privacy")]
-    [AllowAnonymous]
     public async Task<IActionResult> UpdatePrivacySettings(string id, [FromBody] JsonElement payload)
     {
         var business = await ResolveBusinessAsync(id);
         if (business == null) return NotFound(new { message = "Business not found." });
+
+        if (!await _authz.CanAccessBusinessAsync(business.Id))
+            return Forbid();
 
         if (business.Passport == null)
         {
@@ -565,11 +597,13 @@ public class BusinessesController : ControllerBase
     }
 
     [HttpGet("{id}/export")]
-    [AllowAnonymous]
     public async Task<IActionResult> ExportBusinessData(string id)
     {
         var business = await ResolveBusinessAsync(id);
         if (business == null) return NotFound(new { message = "Business not found." });
+
+        if (!await _authz.CanAccessBusinessAsync(business.Id))
+            return Forbid();
 
         var exportBundle = new
         {
@@ -665,7 +699,7 @@ public class BusinessesController : ControllerBase
 
         _context.AuditLogs.Add(new AuditLog
         {
-            UserId = _currentUserService.UserId ?? Guid.Parse("99999999-0000-0000-0000-000000000001"),
+            UserId = _currentUserService.UserId,
             OrganizationId = business.OrganizationId,
             Action = "BUSINESS_DATA_EXPORTED",
             ResourceType = "Business",
@@ -678,12 +712,14 @@ public class BusinessesController : ControllerBase
     }
 
     [HttpPost("{id}/toggle-freeze")]
-    [AllowAnonymous]
     public async Task<IActionResult> TogglePassportFreeze(string id)
     {
         var business = await ResolveBusinessAsync(id);
         if (business == null)
             return NotFound(new { message = "Business not found." });
+
+        if (!await _authz.CanAccessBusinessAsync(business.Id))
+            return Forbid();
 
         if (business.Passport == null)
         {
@@ -725,12 +761,14 @@ public class BusinessesController : ControllerBase
     }
 
     [HttpPost("{id}/terminate-request")]
-    [AllowAnonymous]
     public async Task<IActionResult> RequestAccountTermination(string id, [FromBody] JsonElement payload)
     {
         var business = await ResolveBusinessAsync(id);
         if (business == null)
             return NotFound(new { message = "Business not found." });
+
+        if (!await _authz.CanAccessBusinessAsync(business.Id))
+            return Forbid();
 
         if (business.Passport != null)
         {
@@ -771,12 +809,14 @@ public class BusinessesController : ControllerBase
     }
 
     [HttpPost("{id}/cancel-termination")]
-    [AllowAnonymous]
     public async Task<IActionResult> CancelAccountTermination(string id)
     {
         var business = await ResolveBusinessAsync(id);
         if (business == null)
             return NotFound(new { message = "Business not found." });
+
+        if (!await _authz.CanAccessBusinessAsync(business.Id))
+            return Forbid();
 
         if (business.Passport != null)
         {

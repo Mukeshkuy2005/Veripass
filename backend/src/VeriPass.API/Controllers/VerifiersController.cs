@@ -47,9 +47,9 @@ public class VerifiersController : ControllerBase
             request.MustChangePassword
         );
         var result = await _mediator.Send(command);
-        return result.IsSuccess
+        return result.IsSuccess && result.Value != null
             ? CreatedAtAction(nameof(GetVerifierById), new { id = result.Value.Id }, result.Value)
-            : BadRequest(new { message = result.Error });
+            : BadRequest(new { message = result.Error ?? "Failed to create verifier." });
     }
 
     [HttpPut("{id:guid}")]

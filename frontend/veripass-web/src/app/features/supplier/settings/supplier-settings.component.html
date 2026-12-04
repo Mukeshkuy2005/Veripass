@@ -519,58 +519,24 @@
                         <strong>Registered Business Gmail OTP (Primary Channel)</strong>
                         <span class="ch-sub">Delivers 6-digit one-time security codes directly to your registered Gmail address</span>
                         <div class="verified-phone-pill">
-                          <span>✓ Target Gmail: <strong>{{ profile.businessEmail || 'supplier@veripass.in' }}</strong></span>
+                          <span>Target Email: <strong>{{ authService.currentUser()?.email || profile.businessEmail }}</strong></span>
                         </div>
 
-                        <!-- Test Gmail OTP Row -->
+                        <!-- Send & Enter Email OTP Row -->
                         <div class="totp-test-row mt-3">
                           <button type="button" class="btn-verify-totp" (click)="sendTestGmailOtp()" [disabled]="sendingGmailOtp()">
-                            {{ sendingGmailOtp() ? 'Dispatching...' : (gmailOtpSent() ? 'Resend to Gmail' : 'Send Code to Gmail') }}
+                            {{ sendingGmailOtp() ? 'Dispatching...' : (gmailOtpSent() ? 'Resend Code' : 'Send Verification Code') }}
                           </button>
-                          <input
-                            type="text"
-                            maxlength="6"
-                            placeholder="6-digit Gmail code"
-                            [(ngModel)]="testGmailOtpCode"
-                            class="totp-input font-mono" />
-                          <button type="button" class="btn-verify-totp" (click)="verifyGmailOtp()" [disabled]="testGmailOtpCode().length !== 6">
-                            {{ gmailOtpVerified() ? '✓ Verified' : 'Verify' }}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                    <span class="badge-status-on">● Active</span>
-                  </div>
-
-                  <!-- Channel 2: Authenticator App (TOTP) -->
-                  <div class="mfa-channel-card">
-                    <div class="ch-left">
-                      <span class="ch-icon">🔐</span>
-                      <div>
-                        <strong>Authenticator App (TOTP)</strong>
-                        <span class="ch-sub">Google Authenticator, Microsoft Authenticator, or Duo</span>
-                        
-                        <!-- Secret Key / Setup details -->
-                        <div class="totp-setup-box mt-2">
-                          <span class="totp-label">Setup Secret Key:</span>
-                          <code class="totp-secret font-mono">{{ totpSecret }}</code>
-                        </div>
-
-                        <!-- Test TOTP Code -->
-                        <div class="totp-test-row mt-2">
                           <input
                             type="text"
                             maxlength="6"
                             placeholder="Enter 6-digit code"
-                            [(ngModel)]="testOtpCode"
+                            [(ngModel)]="testGmailOtpCode"
                             class="totp-input font-mono" />
-                          <button type="button" class="btn-verify-totp" (click)="verifyTotpCode()" [disabled]="testOtpCode().length !== 6">
-                            {{ otpVerified() ? '✓ Verified' : 'Verify Code' }}
-                          </button>
                         </div>
                       </div>
                     </div>
-                    <span class="badge-status-on" *ngIf="otpVerified()">● Linked</span>
+                    <span class="badge-status-on">● Active</span>
                   </div>
                 </div>
 
