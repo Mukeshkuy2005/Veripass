@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   veripass-db:
     image: postgres:16-alpine
@@ -28,20 +26,6 @@ services:
     volumes:
       - redis_data:/data
 
-  veripass-minio:
-    image: minio/minio:latest
-    container_name: veripass-minio
-    restart: always
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: veripassadmin
-      MINIO_ROOT_PASSWORD: veripasssecret
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - minio_data:/data
-
   veripass-api:
     build:
       context: ./backend
@@ -60,7 +44,17 @@ services:
       veripass-db:
         condition: service_healthy
 
+  veripass-web:
+    build:
+      context: ./frontend/veripass-web
+      dockerfile: Dockerfile
+    container_name: veripass-web
+    restart: always
+    ports:
+      - "4200:80"
+    depends_on:
+      - veripass-api
+
 volumes:
   postgres_data:
   redis_data:
-  minio_data:

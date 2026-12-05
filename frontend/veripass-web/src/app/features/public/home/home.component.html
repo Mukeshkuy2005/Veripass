@@ -4,23 +4,20 @@
     <div class="container hero-container">
       <!-- Left Column: Value Proposition, CTAs & Quick Lookup -->
       <div class="hero-content">
-        <div class="eyebrow-pill">
-          <span class="pill-dot" aria-hidden="true"></span>
-          <span>India B2B Vendor Identity &amp; Compliance</span>
-        </div>
-
         <h1 class="hero-title">
-          One verified business passport for Indian suppliers and buyers.
+          One verified business passport for suppliers and buyers.
         </h1>
 
         <p class="hero-subtitle">
-          Submit and verify GSTIN, PAN, MCA21, Udyam, and bank details once. Share a structured Business Passport with an explainable Trust Score and ongoing expiry tracking.
+          Submit and verify GSTIN, PAN, MCA21, Udyam, and bank details once. Share a structured Business Passport with
+          an explainable Trust Score and ongoing expiry tracking.
         </p>
 
         <div class="hero-ctas">
           <a routerLink="/auth/register-supplier" class="btn btn-primary btn-lg">
             Create Business Passport
-            <svg class="btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <svg class="btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"
+              aria-hidden="true">
               <path d="M4 10h12M11 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </a>
@@ -30,109 +27,55 @@
         </div>
 
         <!-- Quick Verification Lookup -->
-        <form class="quick-lookup-wrap" (ngSubmit)="submitQuickLookup()" aria-label="Quick business verification lookup">
+        <form class="quick-lookup-wrap" (ngSubmit)="submitQuickLookup()"
+          aria-label="Quick business verification lookup">
           <div class="quick-lookup" [class.has-error]="lookupError()">
             <div class="lookup-field">
-              <svg class="lookup-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <svg class="lookup-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"
+                aria-hidden="true">
                 <circle cx="9" cy="9" r="6" />
                 <path d="M13.5 13.5L17 17" stroke-linecap="round" />
               </svg>
-              <input
-                type="text"
-                name="quickLookupQuery"
-                [(ngModel)]="quickLookupQuery"
+              <input type="text" name="quickLookupQuery" [(ngModel)]="quickLookupQuery"
                 (ngModelChange)="lookupError.set(null)"
-                placeholder="Check a Passport ID or GSTIN (e.g. VP-IN-2026-92644)"
-                aria-label="Enter Passport ID or GSTIN"
-              />
+                placeholder="Check a Passport ID or GSTIN"
+                aria-label="Enter Passport ID or GSTIN" />
             </div>
             <button type="submit" class="lookup-submit">Verify Now</button>
           </div>
 
           @if (lookupError()) {
-            <p class="lookup-error" role="alert">{{ lookupError() }}</p>
+          <p class="lookup-error" role="alert">{{ lookupError() }}</p>
           }
-
-          <div class="lookup-samples">
-            <span class="samples-label">Try sample:</span>
-            @for (sample of passportSamples; track sample.passportId) {
-              <button type="button" class="sample-fill-btn" (click)="fillSampleLookup(sample.passportId)">
-                {{ sample.passportId }}
-              </button>
-            }
-          </div>
         </form>
-
-        <!-- Supported Statutory Checks -->
-        <div class="rails-meta">
-          <span class="rails-label">Statutory checks:</span>
-          @for (rail of statutoryRails; track rail) {
-            <span class="rail-chip">{{ rail }}</span>
-          }
-        </div>
       </div>
 
-      <!-- Right Column: Interactive Business Passport Preview -->
+      <!-- Right Column: Interactive Business Passport Card -->
       <div class="hero-visual">
         <div class="passport-frame">
-          <div class="sample-switcher" role="tablist" aria-label="Sample verified business passports">
-            @for (sample of passportSamples; track sample.passportId; let i = $index) {
-              <button
-                type="button"
-                role="tab"
-                [id]="'sample-tab-' + i"
-                class="sample-tab"
-                [class.active]="activeSampleIndex() === i"
-                [attr.aria-selected]="activeSampleIndex() === i"
-                aria-controls="passport-preview-panel"
-                (click)="selectSample(i)"
-                (keydown)="onSampleTabKeydown($event, i)"
-              >
-                {{ sample.tabLabel }}
-              </button>
-            }
-          </div>
-
-          <article id="passport-preview-panel" class="passport-card" role="tabpanel" [attr.aria-labelledby]="'sample-tab-' + activeSampleIndex()" aria-label="Verified Business Passport sample preview">
-            <div class="card-header">
-              <span class="verified-badge">
-                <svg class="badge-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-                  <path d="M10 2L3.5 5v4.5c0 4.3 2.8 8 6.5 9 3.7-1 6.5-4.7 6.5-9V5L10 2z" />
-                  <path d="M7.5 10l1.8 1.8 3.5-3.5" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-                VERIFIED BUSINESS
-              </span>
-              <span class="tier-tag">{{ activePassport().badgeText }}</span>
-            </div>
-
+          <article id="passport-preview-panel" class="passport-card" aria-label="Business Passport">
             <div class="business-info">
               <h2 class="company-name">{{ activePassport().legalName }}</h2>
               <p class="company-desc">{{ activePassport().industry }} &bull; {{ activePassport().location }}</p>
               <div class="passport-meta-row">
                 <span class="id-tag">{{ activePassport().passportId }}</span>
-                <span class="verified-date">Verified {{ activePassport().lastVerified }}</span>
               </div>
             </div>
 
-            <div class="credentials-grid" role="group" aria-label="Verified credentials — click to inspect check summary">
+            <div class="credentials-grid" role="group" aria-label="Credentials — click to inspect check summary">
               @for (cred of activePassport().credentials; track cred.label; let ci = $index) {
-                <button
-                  type="button"
-                  class="cred-item"
-                  [class.selected]="selectedCredIndex() === ci"
-                  [attr.aria-pressed]="selectedCredIndex() === ci"
-                  (click)="selectCredential(ci)"
-                >
-                  <div class="cred-text">
-                    <span class="cred-name">{{ cred.label }}</span>
-                    <span class="cred-auth">{{ cred.authority }}</span>
-                  </div>
-                  <span class="cred-status" aria-hidden="true">
-                    <svg class="check-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5">
-                      <path d="M3.5 8.5l3 3 6-6" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  </span>
-                </button>
+              <button type="button" class="cred-item" [class.selected]="selectedCredIndex() === ci"
+                [attr.aria-pressed]="selectedCredIndex() === ci" (click)="selectCredential(ci)">
+                <div class="cred-text">
+                  <span class="cred-name">{{ cred.label }}</span>
+                  <span class="cred-auth">{{ cred.authority }}</span>
+                </div>
+                <span class="cred-status" aria-hidden="true">
+                  <svg class="check-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M3.5 8.5l3 3 6-6" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+              </button>
               }
             </div>
 
@@ -146,7 +89,6 @@
               <div class="score-block">
                 <div class="score-head">
                   <span class="score-label">Trust Score</span>
-                  <span class="risk-pill">{{ activePassport().riskLabel }}</span>
                 </div>
                 <div class="score-value">
                   <span class="score-num">{{ activePassport().score }}</span>
@@ -157,7 +99,7 @@
                 </div>
               </div>
 
-              <a [routerLink]="['/business', activePassport().passportId]" class="qr-link" title="Open sample public passport">
+              <a routerLink="/verify" class="qr-link" title="Verify a business passport">
                 <div class="qr-box">
                   <svg viewBox="0 0 36 36" fill="none" class="qr-svg" aria-hidden="true">
                     <rect x="2" y="2" width="11" height="11" rx="2" stroke="#0F172A" stroke-width="2.2" />
@@ -178,7 +120,7 @@
                     <rect x="16" y="31" width="10" height="3" fill="#0F172A" />
                   </svg>
                 </div>
-                <span class="qr-text">View Passport &rarr;</span>
+                <span class="qr-text">Verify Passport &rarr;</span>
               </a>
             </div>
           </article>
@@ -187,122 +129,72 @@
     </div>
   </section>
 
-  <!-- C. PROBLEM AND SOLUTION -->
-  <section class="comparison-section">
-    <div class="container">
-      <app-vp-section-header
-        eyebrow="Problem &amp; Solution"
-        title="Stop repeating manual vendor KYC for every buyer"
-        subtitle="Traditional vendor onboarding forces suppliers to send the same statutory files repeatedly while buyers review static attachments that can go out of date."
-      ></app-vp-section-header>
-
-      <div class="comparison-grid">
-        <div class="compare-card legacy-card">
-          <div class="compare-head">
-            <span class="compare-badge legacy-badge">The Problem</span>
-            <span class="compare-metric legacy-metric">Repeated Manual Checks</span>
-          </div>
-          <h3 class="compare-title">Fragmented document collection</h3>
-          <ul class="compare-list">
-            @for (item of legacyProblems; track item) {
-              <li>
-                <span class="list-mark mark-bad" aria-hidden="true">&times;</span>
-                <span>{{ item }}</span>
-              </li>
-            }
-          </ul>
-        </div>
-
-        <div class="compare-card veripass-card">
-          <div class="compare-head">
-            <span class="compare-badge veripass-badge">The VeriPass Solution</span>
-            <span class="compare-metric veripass-metric">Reusable Verified Passport</span>
-          </div>
-          <h3 class="compare-title">Verify once and share with control</h3>
-          <ul class="compare-list">
-            @for (item of veripassSolutions; track item) {
-              <li>
-                <span class="list-mark mark-good" aria-hidden="true">&#10003;</span>
-                <span>{{ item }}</span>
-              </li>
-            }
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- D. KEY FEATURES -->
+  <!-- C. KEY FEATURES -->
   <section id="features" class="features-section">
     <div class="container">
       <app-vp-section-header
         eyebrow="Key Features"
-        title="Built for Indian statutory verification and B2B procurement"
+        title="Built for business verification and B2B procurement"
         subtitle="Select any capability below to inspect how it works inside the VeriPass platform."
       ></app-vp-section-header>
 
       <div class="features-grid">
         @for (feat of features; track feat.id) {
-          <button
-            type="button"
-            class="feature-card"
-            [class.selected]="selectedFeatureId() === feat.id"
-            [attr.aria-pressed]="selectedFeatureId() === feat.id"
-            (click)="selectFeature(feat)"
-          >
-            <div class="feature-top">
-              <div class="feature-icon">
-                @switch (feat.id) {
-                  @case ('passport') {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <rect x="4" y="3" width="16" height="18" rx="2" />
-                      <circle cx="12" cy="10" r="3" />
-                      <path d="M8 17h8" stroke-linecap="round" />
-                    </svg>
-                  }
-                  @case ('adapters') {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <path d="M12 3l7 3v5.5c0 4.8-3 8.9-7 10-4-1.1-7-5.2-7-10V6l7-3z" />
-                      <path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  }
-                  @case ('ocr') {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z" stroke-linejoin="round" />
-                      <path d="M14 3v5h5M8 13h8M8 17h5" stroke-linecap="round" />
-                    </svg>
-                  }
-                  @case ('score') {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <path d="M4 17l5-5 4 4 7-8" stroke-linecap="round" stroke-linejoin="round" />
-                      <path d="M16 8h4v4" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  }
-                  @case ('monitoring') {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <circle cx="12" cy="12" r="9" />
-                      <path d="M12 7v5l3 2" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  }
-                  @default {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <circle cx="11" cy="11" r="7" />
-                      <path d="M16.5 16.5L21 21" stroke-linecap="round" />
-                    </svg>
-                  }
-                }
-              </div>
-              @if (selectedFeatureId() === feat.id) {
-                <span class="feature-active-pill">Selected</span>
+        <button type="button" class="feature-card" [class.selected]="selectedFeatureId() === feat.id"
+          [attr.aria-pressed]="selectedFeatureId() === feat.id" (click)="selectFeature(feat)">
+          <div class="feature-top">
+            <div class="feature-icon">
+              @switch (feat.id) {
+              @case ('passport') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="4" y="3" width="16" height="18" rx="2" />
+                <circle cx="12" cy="10" r="3" />
+                <path d="M8 17h8" stroke-linecap="round" />
+              </svg>
+              }
+              @case ('adapters') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 3l7 3v5.5c0 4.8-3 8.9-7 10-4-1.1-7-5.2-7-10V6l7-3z" />
+                <path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              }
+              @case ('ocr') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z" stroke-linejoin="round" />
+                <path d="M14 3v5h5M8 13h8M8 17h5" stroke-linecap="round" />
+              </svg>
+              }
+              @case ('score') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M4 17l5-5 4 4 7-8" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M16 8h4v4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              }
+              @case ('monitoring') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              }
+              @default {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M16.5 16.5L21 21" stroke-linecap="round" />
+              </svg>
+              }
               }
             </div>
-            <h3 class="feature-title">{{ feat.title }}</h3>
-            <p class="feature-desc">{{ feat.description }}</p>
-            <div class="feature-benefit">
-              <span class="benefit-dot" aria-hidden="true"></span>
-              <span>{{ feat.benefit }}</span>
-            </div>
-          </button>
+            @if (selectedFeatureId() === feat.id) {
+            <span class="feature-active-pill">Selected</span>
+            }
+          </div>
+          <h3 class="feature-title">{{ feat.title }}</h3>
+          <p class="feature-desc">{{ feat.description }}</p>
+          <div class="feature-benefit">
+            <span class="benefit-dot" aria-hidden="true"></span>
+            <span>{{ feat.benefit }}</span>
+          </div>
+        </button>
         }
       </div>
 
@@ -323,50 +215,48 @@
   <!-- E. HOW IT WORKS -->
   <section id="how-it-works" class="how-section">
     <div class="container">
-      <app-vp-section-header
-        eyebrow="How It Works"
-        title="From registration to a buyer-ready Business Passport"
-        subtitle="Four clear stages combining document extraction, registry checks, and compliance verifier review."
-      ></app-vp-section-header>
+      <app-vp-section-header eyebrow="How It Works" title="From registration to a buyer-ready Business Passport"
+        subtitle="Four clear stages combining document extraction, registry checks, and compliance verifier review."></app-vp-section-header>
 
       <div class="steps-grid">
         @for (step of workflowSteps; track step.id) {
-          <article class="step-card">
-            <div class="step-top">
-              <span class="step-num">{{ step.num }}</span>
-              <div class="step-icon">
-                @switch (step.id) {
-                  @case ('register') {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <path d="M3 21h18M5 21V7l7-4 7 4v14M9 11h1M14 11h1M9 15h1M14 15h1" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  }
-                  @case ('submit') {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z" stroke-linejoin="round" />
-                      <path d="M14 3v5h5M12 11v6M9.5 13.5L12 11l2.5 2.5" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  }
-                  @case ('verify') {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <path d="M12 3l7 3v5.5c0 4.8-3 8.9-7 10-4-1.1-7-5.2-7-10V6l7-3z" />
-                      <path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  }
-                  @default {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <circle cx="18" cy="5" r="3" />
-                      <circle cx="6" cy="12" r="3" />
-                      <circle cx="18" cy="19" r="3" />
-                      <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" stroke-linecap="round" />
-                    </svg>
-                  }
-                }
-              </div>
+        <article class="step-card">
+          <div class="step-top">
+            <span class="step-num">{{ step.num }}</span>
+            <div class="step-icon">
+              @switch (step.id) {
+              @case ('register') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M3 21h18M5 21V7l7-4 7 4v14M9 11h1M14 11h1M9 15h1M14 15h1" stroke-linecap="round"
+                  stroke-linejoin="round" />
+              </svg>
+              }
+              @case ('submit') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z" stroke-linejoin="round" />
+                <path d="M14 3v5h5M12 11v6M9.5 13.5L12 11l2.5 2.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              }
+              @case ('verify') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 3l7 3v5.5c0 4.8-3 8.9-7 10-4-1.1-7-5.2-7-10V6l7-3z" />
+                <path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              }
+              @default {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" stroke-linecap="round" />
+              </svg>
+              }
+              }
             </div>
-            <h3 class="step-title">{{ step.title }}</h3>
-            <p class="step-desc">{{ step.description }}</p>
-          </article>
+          </div>
+          <h3 class="step-title">{{ step.title }}</h3>
+          <p class="step-desc">{{ step.description }}</p>
+        </article>
         }
       </div>
 
@@ -381,51 +271,27 @@
   <!-- F. PRODUCT SHOWCASE -->
   <section id="showcase" class="showcase-section">
     <div class="container">
-      <app-vp-section-header
-        eyebrow="Product Showcase"
-        title="Inside the VeriPass workspaces"
-        subtitle="Explore how suppliers manage credentials, how enterprise buyers evaluate vendors, and how background workers monitor compliance."
-      ></app-vp-section-header>
+      <app-vp-section-header eyebrow="Product Showcase" title="Inside the VeriPass workspaces"
+        subtitle="Explore how suppliers manage credentials, how enterprise buyers evaluate vendors, and how background workers monitor compliance."></app-vp-section-header>
 
       <div class="showcase-shell">
-        <div class="showcase-tabs" role="tablist" aria-label="VeriPass workspace previews">
-          <button
-            type="button"
-            role="tab"
-            id="showcase-tab-supplier"
-            class="showcase-tab"
+        <div class="showcase-tabs" role="tablist" aria-label="VeriPass workspaces">
+          <button type="button" role="tab" id="showcase-tab-supplier" class="showcase-tab"
             [class.active]="activeShowcaseTab() === 'supplier'"
-            [attr.aria-selected]="activeShowcaseTab() === 'supplier'"
-            aria-controls="showcase-panel-supplier"
-            (click)="selectShowcaseTab('supplier')"
-            (keydown)="onShowcaseTabKeydown($event, 'supplier')"
-          >
+            [attr.aria-selected]="activeShowcaseTab() === 'supplier'" aria-controls="showcase-panel-supplier"
+            (click)="selectShowcaseTab('supplier')" (keydown)="onShowcaseTabKeydown($event, 'supplier')">
             Supplier Workspace
           </button>
-          <button
-            type="button"
-            role="tab"
-            id="showcase-tab-buyer"
-            class="showcase-tab"
-            [class.active]="activeShowcaseTab() === 'buyer'"
-            [attr.aria-selected]="activeShowcaseTab() === 'buyer'"
-            aria-controls="showcase-panel-buyer"
-            (click)="selectShowcaseTab('buyer')"
-            (keydown)="onShowcaseTabKeydown($event, 'buyer')"
-          >
+          <button type="button" role="tab" id="showcase-tab-buyer" class="showcase-tab"
+            [class.active]="activeShowcaseTab() === 'buyer'" [attr.aria-selected]="activeShowcaseTab() === 'buyer'"
+            aria-controls="showcase-panel-buyer" (click)="selectShowcaseTab('buyer')"
+            (keydown)="onShowcaseTabKeydown($event, 'buyer')">
             Buyer Discovery &amp; Compare
           </button>
-          <button
-            type="button"
-            role="tab"
-            id="showcase-tab-compliance"
-            class="showcase-tab"
+          <button type="button" role="tab" id="showcase-tab-compliance" class="showcase-tab"
             [class.active]="activeShowcaseTab() === 'compliance'"
-            [attr.aria-selected]="activeShowcaseTab() === 'compliance'"
-            aria-controls="showcase-panel-compliance"
-            (click)="selectShowcaseTab('compliance')"
-            (keydown)="onShowcaseTabKeydown($event, 'compliance')"
-          >
+            [attr.aria-selected]="activeShowcaseTab() === 'compliance'" aria-controls="showcase-panel-compliance"
+            (click)="selectShowcaseTab('compliance')" (keydown)="onShowcaseTabKeydown($event, 'compliance')">
             Verification &amp; Monitoring
           </button>
         </div>
@@ -439,7 +305,7 @@
                 Suppliers track verified credentials, resolve upcoming renewal alerts, and control which fields each buyer can access through field-level share scopes.
               </p>
               <ul class="showcase-bullets">
-                <li>View overall verification score and statutory check status</li>
+                <li>View overall verification score and credential status</li>
                 <li>Track documents expiring within 30 days on the Compliance Calendar</li>
                 <li>Toggle field-level access scopes before sharing a Passport link</li>
               </ul>
@@ -447,122 +313,109 @@
                 <a routerLink="/auth/register-supplier" class="btn btn-primary">
                   Create Supplier Account
                 </a>
-                <a routerLink="/business/VP-IN-2026-92644" class="btn btn-secondary">
-                  View Sample Passport
-                </a>
               </div>
             </div>
 
             <div class="showcase-mockup">
               <div class="mock-header">
                 <span class="mock-title">Business Dashboard &amp; Passport Sharing</span>
-                <span class="mock-pill">Interactive Preview</span>
+                <span class="mock-pill">Supplier Portal</span>
               </div>
 
-              <div class="mock-kpis">
-                <div class="mock-kpi">
-                  <span class="kpi-lbl">Trust Score</span>
-                  <span class="kpi-val">88 / 100</span>
-                </div>
-                <div class="mock-kpi">
-                  <span class="kpi-lbl">Credentials</span>
-                  <span class="kpi-val">4 Verified</span>
-                </div>
-                <div class="mock-kpi">
-                  <span class="kpi-lbl">Expiry Window</span>
-                  <span class="kpi-val">30-Day Watch</span>
-                </div>
+            <div class="mock-kpis">
+              <div class="mock-kpi">
+                <span class="kpi-lbl">Trust Score</span>
+                <span class="kpi-val">88 / 100</span>
               </div>
+              <div class="mock-kpi">
+                <span class="kpi-lbl">Credentials</span>
+                <span class="kpi-val">4 Verified</span>
+              </div>
+              <div class="mock-kpi">
+                <span class="kpi-lbl">Expiry Window</span>
+                <span class="kpi-val">30-Day Watch</span>
+              </div>
+            </div>
 
-              <div class="scope-card">
-                <div class="scope-head">
-                  <span class="scope-title">Passport Share Scope</span>
-                  <span class="scope-sub">Click fields to toggle buyer access</span>
-                </div>
-                <div class="scope-toggles">
-                  @for (opt of shareScopeOptions; track opt.key) {
-                    <button
-                      type="button"
-                      class="scope-btn"
-                      [class.enabled]="shareScope()[opt.key]"
-                      [attr.aria-pressed]="shareScope()[opt.key]"
-                      (click)="toggleShareField(opt.key)"
-                    >
-                      {{ opt.label }}: {{ shareScope()[opt.key] ? 'Shared' : 'Hidden' }}
-                    </button>
-                  }
-                </div>
-                <div class="scope-summary" aria-live="polite">
-                  <strong>{{ sharedFieldSummary().count }} of {{ sharedFieldSummary().total }}</strong> groups visible to recipient: {{ sharedFieldSummary().text }}
-                </div>
+            <div class="scope-card">
+              <div class="scope-head">
+                <span class="scope-title">Passport Share Scope</span>
+                <span class="scope-sub">Click fields to toggle buyer access</span>
+              </div>
+              <div class="scope-toggles">
+                @for (opt of shareScopeOptions; track opt.key) {
+                <button type="button" class="scope-btn" [class.enabled]="shareScope()[opt.key]"
+                  [attr.aria-pressed]="shareScope()[opt.key]" (click)="toggleShareField(opt.key)">
+                  {{ opt.label }}: {{ shareScope()[opt.key] ? 'Shared' : 'Hidden' }}
+                </button>
+                }
+              </div>
+              <div class="scope-summary" aria-live="polite">
+                <strong>{{ sharedFieldSummary().count }} of {{ sharedFieldSummary().total }}</strong> groups visible to
+                recipient: {{ sharedFieldSummary().text }}
               </div>
             </div>
           </div>
+        </div>
         }
 
         @if (activeShowcaseTab() === 'buyer') {
-          <div id="showcase-panel-buyer" class="showcase-grid" role="tabpanel" aria-labelledby="showcase-tab-buyer">
-            <div class="showcase-info">
-              <span class="workspace-tag">Buyer Procurement Workspace</span>
-              <h3 class="showcase-title">Discover, compare, and shortlist verified vendors</h3>
-              <p class="showcase-desc">
-                Procurement teams evaluate suppliers against custom verification profiles, compare Trust Scores side by side, and manage onboarding requests in one pipeline.
-              </p>
-              <ul class="showcase-bullets">
-                <li>Pipeline workflow: Search &rarr; Compare &rarr; Shortlist &rarr; Verify &rarr; Onboard</li>
-                <li>Configure custom buyer verification rules and score weights</li>
-                <li>Inspect public or shared supplier passports and audit logs</li>
-              </ul>
-              <a routerLink="/auth/register-buyer" class="btn btn-primary">
-                Register as Buyer
-              </a>
+        <div id="showcase-panel-buyer" class="showcase-grid" role="tabpanel" aria-labelledby="showcase-tab-buyer">
+          <div class="showcase-info">
+            <span class="workspace-tag">Buyer Procurement Workspace</span>
+            <h3 class="showcase-title">Discover, compare, and shortlist verified vendors</h3>
+            <p class="showcase-desc">
+              Procurement teams evaluate suppliers against custom verification profiles, compare Trust Scores side by
+              side, and manage onboarding requests in one pipeline.
+            </p>
+            <ul class="showcase-bullets">
+              <li>Pipeline workflow: Search &rarr; Compare &rarr; Shortlist &rarr; Verify &rarr; Onboard</li>
+              <li>Configure custom buyer verification rules and score weights</li>
+              <li>Inspect public or shared supplier passports and audit logs</li>
+            </ul>
+            <a routerLink="/auth/register-buyer" class="btn btn-primary">
+              Register as Buyer
+            </a>
+          </div>
+
+          <div class="showcase-mockup">
+            <div class="mock-header">
+              <span class="mock-title">Buyer Shortlist &amp; Trust Score Matrix</span>
+              <span class="mock-pill">{{ shortlistedIds().length }} Shortlisted</span>
             </div>
 
-            <div class="showcase-mockup">
-              <div class="mock-header">
-                <span class="mock-title">Buyer Shortlist &amp; Trust Score Matrix</span>
-                <span class="mock-pill">{{ shortlistedIds().length }} Shortlisted</span>
+            <div class="supplier-rows">
+              @for (sup of buyerSampleSuppliers; track sup.passportId) {
+              <div class="supplier-row interactive-row" [class.selected]="selectedBuyerRowId() === sup.passportId">
+                <button type="button" class="sup-select-btn"
+                  [attr.aria-pressed]="selectedBuyerRowId() === sup.passportId"
+                  (click)="selectBuyerRow(sup.passportId)">
+                  <span class="sup-name">{{ sup.name }}</span>
+                  <span class="sup-meta">{{ sup.meta }}</span>
+                </button>
+                <div class="sup-metrics">
+                  <span class="sup-score" [class]="sup.scoreClass">{{ sup.score }}</span>
+                  <button type="button" class="shortlist-btn" [class.saved]="isShortlisted(sup.passportId)"
+                    [attr.aria-pressed]="isShortlisted(sup.passportId)"
+                    (click)="toggleShortlist(sup.passportId, $event)">
+                    {{ isShortlisted(sup.passportId) ? 'Shortlisted' : '+ Shortlist' }}
+                  </button>
+                </div>
               </div>
+              }
+            </div>
 
-              <div class="supplier-rows">
-                @for (sup of buyerSampleSuppliers; track sup.passportId) {
-                  <div class="supplier-row interactive-row" [class.selected]="selectedBuyerRowId() === sup.passportId">
-                    <button
-                      type="button"
-                      class="sup-select-btn"
-                      [attr.aria-pressed]="selectedBuyerRowId() === sup.passportId"
-                      (click)="selectBuyerRow(sup.passportId)"
-                    >
-                      <span class="sup-name">{{ sup.name }}</span>
-                      <span class="sup-meta">{{ sup.meta }}</span>
-                    </button>
-                    <div class="sup-metrics">
-                      <span class="sup-score" [class]="sup.scoreClass">{{ sup.score }}</span>
-                      <button
-                        type="button"
-                        class="shortlist-btn"
-                        [class.saved]="isShortlisted(sup.passportId)"
-                        [attr.aria-pressed]="isShortlisted(sup.passportId)"
-                        (click)="toggleShortlist(sup.passportId, $event)"
-                      >
-                        {{ isShortlisted(sup.passportId) ? 'Shortlisted' : '+ Shortlist' }}
-                      </button>
-                    </div>
-                  </div>
-                }
-              </div>
-
-              <div class="formula-strip" aria-live="polite">
-                <span class="formula-label">Score breakdown for {{ selectedBuyerSupplier().name }}:</span>
-                <span class="formula-items">
-                  Identity {{ selectedBuyerSupplier().breakdown.identity }} &bull;
-                  Credentials {{ selectedBuyerSupplier().breakdown.credentials }} &bull;
-                  Compliance {{ selectedBuyerSupplier().breakdown.compliance }} &bull;
-                  Verification {{ selectedBuyerSupplier().breakdown.verification }}
-                </span>
-              </div>
+            <div class="formula-strip" aria-live="polite">
+              <span class="formula-label">Score breakdown for {{ selectedBuyerSupplier().name }}:</span>
+              <span class="formula-items">
+                Identity {{ selectedBuyerSupplier().breakdown.identity }} &bull;
+                Credentials {{ selectedBuyerSupplier().breakdown.credentials }} &bull;
+                Compliance {{ selectedBuyerSupplier().breakdown.compliance }} &bull;
+                Verification {{ selectedBuyerSupplier().breakdown.verification }}
+              </span>
             </div>
           </div>
+        </div>
         }
 
         @if (activeShowcaseTab() === 'compliance') {
@@ -579,7 +432,7 @@
                 <li>Risk detection and Trust Score recalculation keep standing current</li>
               </ul>
               <a routerLink="/verify" class="btn btn-primary">
-                Try Instant Business Lookup
+                Verify a Business
               </a>
             </div>
 
@@ -590,56 +443,51 @@
               </div>
 
               <div class="mini-arch-stack">
-                <div class="mini-node">
-                  <span class="mini-step">01</span>
-                  <div>
-                    <span class="mini-title">Document Vault &amp; OCR</span>
-                    <span class="mini-sub">SHA-256 hash + key-value extraction</span>
-                  </div>
-                </div>
-                <div class="mini-node">
-                  <span class="mini-step">02</span>
-                  <div>
-                    <span class="mini-title">Registry &amp; Verifier Review</span>
-                    <span class="mini-sub">GSTN, NSDL PAN, MCA21, Udyam, NPCI</span>
-                  </div>
+              <div class="mini-node">
+                <span class="mini-step">01</span>
+                <div>
+                  <span class="mini-title">Document Vault &amp; OCR</span>
+                  <span class="mini-sub">SHA-256 hash + key-value extraction</span>
                 </div>
               </div>
-
-              <div class="outcome-grid">
-                <button
-                  type="button"
-                  class="outcome-card outcome-valid"
-                  [class.active-outcome]="compliancePreviewState() === 'valid'"
-                  [attr.aria-pressed]="compliancePreviewState() === 'valid'"
-                  (click)="setCompliancePreviewState('valid')"
-                >
-                  <span class="outcome-pill pill-valid">Valid Standing</span>
-                  <h4 class="outcome-title">Active Passport</h4>
-                  <p class="outcome-desc">Credentials current; 0 open risk signals.</p>
-                </button>
-                <button
-                  type="button"
-                  class="outcome-card outcome-warn"
-                  [class.active-outcome]="compliancePreviewState() === 'warning'"
-                  [attr.aria-pressed]="compliancePreviewState() === 'warning'"
-                  (click)="setCompliancePreviewState('warning')"
-                >
-                  <span class="outcome-pill pill-warn">Expiring / Flagged</span>
-                  <h4 class="outcome-title">Alert &amp; Recalculation</h4>
-                  <p class="outcome-desc">30-day renewal alert &amp; Trust Score update.</p>
-                </button>
-              </div>
-
-              <div class="compliance-log-bar" aria-live="polite">
-                @if (compliancePreviewState() === 'valid') {
-                  <span>Worker check: All credentials valid past 30-day threshold. Business Passport remains active for connected buyers.</span>
-                } @else {
-                  <span>Worker check: Credential within 30-day expiry window or flagged on 90-day re-check. Compliance event logged and Trust Score recalculated.</span>
-                }
+              <div class="mini-node">
+                <span class="mini-step">02</span>
+                <div>
+                  <span class="mini-title">Registry &amp; Verifier Review</span>
+                  <span class="mini-sub">GSTN, NSDL PAN, MCA21, Udyam, NPCI</span>
+                </div>
               </div>
             </div>
+
+            <div class="outcome-grid">
+              <button type="button" class="outcome-card outcome-valid"
+                [class.active-outcome]="compliancePreviewState() === 'valid'"
+                [attr.aria-pressed]="compliancePreviewState() === 'valid'" (click)="setCompliancePreviewState('valid')">
+                <span class="outcome-pill pill-valid">Valid Standing</span>
+                <h4 class="outcome-title">Active Passport</h4>
+                <p class="outcome-desc">Credentials current; 0 open risk signals.</p>
+              </button>
+              <button type="button" class="outcome-card outcome-warn"
+                [class.active-outcome]="compliancePreviewState() === 'warning'"
+                [attr.aria-pressed]="compliancePreviewState() === 'warning'"
+                (click)="setCompliancePreviewState('warning')">
+                <span class="outcome-pill pill-warn">Expiring / Flagged</span>
+                <h4 class="outcome-title">Alert &amp; Recalculation</h4>
+                <p class="outcome-desc">30-day renewal alert &amp; Trust Score update.</p>
+              </button>
+            </div>
+
+            <div class="compliance-log-bar" aria-live="polite">
+              @if (compliancePreviewState() === 'valid') {
+              <span>Worker check: All credentials valid past 30-day threshold. Business Passport remains active for
+                connected buyers.</span>
+              } @else {
+              <span>Worker check: Credential within 30-day expiry window or flagged on 90-day re-check. Compliance event
+                logged and Trust Score recalculated.</span>
+              }
+            </div>
           </div>
+        </div>
         }
       </div>
     </div>
@@ -648,49 +496,49 @@
   <!-- G. TRUST AND SECURITY -->
   <section id="security" class="security-section">
     <div class="container">
-      <app-vp-section-header
-        eyebrow="Trust &amp; Security"
+      <app-vp-section-header eyebrow="Trust &amp; Security"
         title="Practical data protection and auditability built into the platform"
-        subtitle="VeriPass protects sensitive statutory identifiers with scoped sharing, masked displays, integrity hashing, and full audit logging."
-      ></app-vp-section-header>
+        subtitle="VeriPass protects sensitive statutory identifiers with scoped sharing, masked displays, integrity hashing, and full audit logging."></app-vp-section-header>
 
       <div class="security-grid">
         @for (pillar of securityPillars; track pillar.id) {
-          <article class="security-card">
-            <div class="security-icon">
-              @switch (pillar.id) {
-                @case ('scope') {
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <rect x="4" y="6" width="16" height="5" rx="2.5" />
-                    <circle cx="15.5" cy="8.5" r="1.5" fill="currentColor" />
-                    <rect x="4" y="13" width="16" height="5" rx="2.5" />
-                    <circle cx="8.5" cy="15.5" r="1.5" fill="currentColor" />
-                  </svg>
-                }
-                @case ('masked') {
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path d="M17.94 17.94A10.94 10.94 0 0112 19C6.5 19 2.5 14 2.5 12c.72-1.5 2.13-3.42 4.18-4.88M9.9 4.24A10.6 10.6 0 0112 4c5.5 0 9.5 5 9.5 8a11.4 11.4 0 01-2.06 3.55" stroke-linecap="round" />
-                    <path d="M3 3l18 18" stroke-linecap="round" />
-                  </svg>
-                }
-                @case ('integrity') {
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <rect x="5" y="11" width="14" height="10" rx="2" />
-                    <path d="M8 11V7a4 4 0 118 0v4" stroke-linecap="round" />
-                  </svg>
-                }
-                @default {
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" />
-                    <rect x="9" y="3" width="6" height="4" rx="1" />
-                    <path d="M9 12h6M9 16h4" stroke-linecap="round" />
-                  </svg>
-                }
-              }
-            </div>
-            <h3 class="security-title">{{ pillar.title }}</h3>
-            <p class="security-desc">{{ pillar.description }}</p>
-          </article>
+        <article class="security-card">
+          <div class="security-icon">
+            @switch (pillar.id) {
+            @case ('scope') {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <rect x="4" y="6" width="16" height="5" rx="2.5" />
+              <circle cx="15.5" cy="8.5" r="1.5" fill="currentColor" />
+              <rect x="4" y="13" width="16" height="5" rx="2.5" />
+              <circle cx="8.5" cy="15.5" r="1.5" fill="currentColor" />
+            </svg>
+            }
+            @case ('masked') {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path
+                d="M17.94 17.94A10.94 10.94 0 0112 19C6.5 19 2.5 14 2.5 12c.72-1.5 2.13-3.42 4.18-4.88M9.9 4.24A10.6 10.6 0 0112 4c5.5 0 9.5 5 9.5 8a11.4 11.4 0 01-2.06 3.55"
+                stroke-linecap="round" />
+              <path d="M3 3l18 18" stroke-linecap="round" />
+            </svg>
+            }
+            @case ('integrity') {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 118 0v4" stroke-linecap="round" />
+            </svg>
+            }
+            @default {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" />
+              <rect x="9" y="3" width="6" height="4" rx="1" />
+              <path d="M9 12h6M9 16h4" stroke-linecap="round" />
+            </svg>
+            }
+            }
+          </div>
+          <h3 class="security-title">{{ pillar.title }}</h3>
+          <p class="security-desc">{{ pillar.description }}</p>
+        </article>
         }
       </div>
 
@@ -705,49 +553,46 @@
   <!-- H. USE CASES / TARGET AUDIENCE -->
   <section id="use-cases" class="audience-section">
     <div class="container">
-      <app-vp-section-header
-        eyebrow="Who Uses VeriPass"
-        title="Designed for the teams involved in B2B vendor trust"
-        subtitle="Dedicated workspaces for suppliers proving compliance, procurement teams evaluating vendors, and compliance reviewers."
-      ></app-vp-section-header>
+      <app-vp-section-header eyebrow="Who Uses VeriPass" title="Designed for the teams involved in B2B vendor trust"
+        subtitle="Dedicated workspaces for suppliers proving compliance, procurement teams evaluating vendors, and compliance reviewers."></app-vp-section-header>
 
       <div class="audience-grid">
         @for (aud of targetAudiences; track aud.id) {
-          <article class="audience-card">
-            <div class="audience-head">
-              <div class="audience-icon">
-                @switch (aud.id) {
-                  @case ('suppliers') {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <path d="M3 21h18M5 21V7l7-4 7 4v14" stroke-linecap="round" stroke-linejoin="round" />
-                      <path d="M9 21v-5h6v5" stroke-linejoin="round" />
-                    </svg>
-                  }
-                  @case ('buyers') {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <circle cx="11" cy="11" r="7" />
-                      <path d="M16.5 16.5L21 21" stroke-linecap="round" />
-                    </svg>
-                  }
-                  @default {
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <path d="M12 3l7 3v5.5c0 4.8-3 8.9-7 10-4-1.1-7-5.2-7-10V6l7-3z" />
-                      <path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  }
-                }
-              </div>
-              <span class="audience-role">{{ aud.role }}</span>
-            </div>
-            <h3 class="audience-title">{{ aud.title }}</h3>
-            <p class="audience-desc">{{ aud.description }}</p>
-            <ul class="audience-list">
-              @for (point of aud.points; track point) {
-                <li>{{ point }}</li>
+        <article class="audience-card">
+          <div class="audience-head">
+            <div class="audience-icon">
+              @switch (aud.id) {
+              @case ('suppliers') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M3 21h18M5 21V7l7-4 7 4v14" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M9 21v-5h6v5" stroke-linejoin="round" />
+              </svg>
               }
-            </ul>
-            <a [routerLink]="aud.route" class="audience-link">{{ aud.ctaLabel }} &rarr;</a>
-          </article>
+              @case ('buyers') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M16.5 16.5L21 21" stroke-linecap="round" />
+              </svg>
+              }
+              @default {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 3l7 3v5.5c0 4.8-3 8.9-7 10-4-1.1-7-5.2-7-10V6l7-3z" />
+                <path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              }
+              }
+            </div>
+            <span class="audience-role">{{ aud.role }}</span>
+          </div>
+          <h3 class="audience-title">{{ aud.title }}</h3>
+          <p class="audience-desc">{{ aud.description }}</p>
+          <ul class="audience-list">
+            @for (point of aud.points; track point) {
+            <li>{{ point }}</li>
+            }
+          </ul>
+          <a [routerLink]="aud.route" class="audience-link">{{ aud.ctaLabel }} &rarr;</a>
+        </article>
         }
       </div>
     </div>
@@ -756,34 +601,26 @@
   <!-- I. FAQ -->
   <section id="faq" class="faq-section">
     <div class="container faq-container">
-      <app-vp-section-header
-        eyebrow="Frequently Asked Questions"
-        title="Common questions about VeriPass"
-        subtitle="Clear answers on how Business Passports, Trust Scores, credential checks, and data sharing work."
-      ></app-vp-section-header>
+      <app-vp-section-header eyebrow="Frequently Asked Questions" title="Common questions about VeriPass"
+        subtitle="Clear answers on how Business Passports, Trust Scores, credential checks, and data sharing work."></app-vp-section-header>
 
       <div class="faq-list">
         @for (faq of faqs; track faq.id) {
-          <div class="faq-item" [class.open]="openFaqId() === faq.id">
-            <button
-              type="button"
-              class="faq-trigger"
-              (click)="toggleFaq(faq.id)"
-              [attr.aria-expanded]="openFaqId() === faq.id"
-              [attr.aria-controls]="'faq-panel-' + faq.id"
-            >
-              <span class="faq-q">{{ faq.question }}</span>
-              <span class="faq-toggle" aria-hidden="true">{{ openFaqId() === faq.id ? '−' : '+' }}</span>
-            </button>
+        <div class="faq-item" [class.open]="openFaqId() === faq.id">
+          <button type="button" class="faq-trigger" (click)="toggleFaq(faq.id)"
+            [attr.aria-expanded]="openFaqId() === faq.id" [attr.aria-controls]="'faq-panel-' + faq.id">
+            <span class="faq-q">{{ faq.question }}</span>
+            <span class="faq-toggle" aria-hidden="true">{{ openFaqId() === faq.id ? '−' : '+' }}</span>
+          </button>
 
-            <div class="faq-panel-wrap" [class.open]="openFaqId() === faq.id" [id]="'faq-panel-' + faq.id">
-              <div class="faq-panel-inner">
-                <div class="faq-panel">
-                  <p class="faq-a">{{ faq.answer }}</p>
-                </div>
+          <div class="faq-panel-wrap" [class.open]="openFaqId() === faq.id" [id]="'faq-panel-' + faq.id">
+            <div class="faq-panel-inner">
+              <div class="faq-panel">
+                <p class="faq-a">{{ faq.answer }}</p>
               </div>
             </div>
           </div>
+        </div>
         }
       </div>
 
@@ -803,7 +640,8 @@
           <span class="cta-eyebrow">Get Started</span>
           <h2 class="cta-heading">Centralize your business verification and vendor onboarding.</h2>
           <p class="cta-sub">
-            Create a supplier Business Passport, open a buyer workspace to evaluate vendors, or verify an existing Passport ID.
+            Create a supplier Business Passport, open a buyer workspace to evaluate vendors, or verify an existing
+            Passport ID.
           </p>
         </div>
 
@@ -824,10 +662,10 @@
 
   <!-- Restrained Scroll-to-Top Control -->
   @if (showBackToTop()) {
-    <button type="button" class="back-to-top" (click)="scrollToTop()" aria-label="Back to top">
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-        <path d="M10 15V5M5 10l5-5 5 5" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-    </button>
+  <button type="button" class="back-to-top" (click)="scrollToTop()" aria-label="Back to top">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="M10 15V5M5 10l5-5 5 5" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  </button>
   }
 </div>

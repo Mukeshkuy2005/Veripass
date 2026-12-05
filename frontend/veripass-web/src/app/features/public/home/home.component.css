@@ -182,29 +182,6 @@
   align-items: center;
 }
 
-.eyebrow-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  background-color: #EFF6FF;
-  border: 1px solid #DBEAFE;
-  color: #1D4ED8;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  border-radius: 9999px;
-  margin-bottom: 20px;
-}
-
-.pill-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: #2563EB;
-}
-
 .hero-title {
   font-size: clamp(28px, 6.5vw, 50px);
   font-weight: 800;
@@ -233,7 +210,6 @@
 /* Quick Lookup Bar */
 .quick-lookup-wrap {
   max-width: 520px;
-  margin-bottom: 20px;
 }
 
 .quick-lookup {
@@ -319,64 +295,6 @@
   color: #DC2626 !important;
 }
 
-.lookup-samples {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.samples-label {
-  font-size: 11.5px;
-  color: #64748B;
-  font-weight: 500;
-}
-
-.sample-fill-btn {
-  border: 1px solid #E2E8F0;
-  background-color: #FFFFFF;
-  color: #334155;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
-}
-
-.sample-fill-btn:hover {
-  border-color: #2563EB;
-  color: #1D4ED8;
-  background-color: #EFF6FF;
-}
-
-/* Statutory Checks Strip */
-.rails-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.rails-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #64748B;
-  margin-right: 2px;
-}
-
-.rail-chip {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #334155;
-  background-color: #F1F5F9;
-  border: 1px solid #E2E8F0;
-  padding: 3px 9px;
-  border-radius: 6px;
-}
-
 /* Hero Visual: Passport Card */
 .hero-visual {
   display: flex;
@@ -402,45 +320,9 @@
   pointer-events: none;
 }
 
-.sample-switcher,
 .passport-card {
   position: relative;
   z-index: 1;
-}
-
-.sample-switcher {
-  display: inline-flex;
-  gap: 6px;
-  background-color: #E2E8F0;
-  padding: 4px;
-  border-radius: 10px;
-  margin-bottom: 12px;
-}
-
-.sample-tab {
-  border: none;
-  background: transparent;
-  color: #475569;
-  font-family: var(--lp-font-body);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 6px 12px;
-  border-radius: 7px;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.sample-tab:hover {
-  color: #0F172A;
-}
-
-.sample-tab.active {
-  background-color: #FFFFFF;
-  color: #0F172A;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
-}
-
-.passport-card {
   background-color: var(--lp-surface-card);
   border: 1px solid var(--lp-border-subtle);
   border-top: 3px solid var(--lp-accent-blue);
@@ -449,48 +331,10 @@
   box-shadow: var(--lp-shadow-elevated);
 }
 
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
+.business-info {
   padding-bottom: 14px;
   margin-bottom: 16px;
   border-bottom: 1px solid #F1F5F9;
-}
-
-.verified-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background-color: #ECFDF5;
-  color: #047857;
-  border: 1px solid #A7F3D0;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  padding: 4px 10px;
-  border-radius: 9999px;
-}
-
-.badge-icon {
-  width: 13px;
-  height: 13px;
-}
-
-.tier-tag {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #475569;
-  background-color: #F8FAFC;
-  border: 1px solid #E2E8F0;
-  padding: 3px 9px;
-  border-radius: 6px;
-}
-
-.business-info {
-  margin-bottom: 16px;
 }
 
 .company-name {
@@ -522,12 +366,6 @@
   background-color: #F1F5F9;
   padding: 3px 8px;
   border-radius: 6px;
-}
-
-.verified-date {
-  font-size: 11.5px;
-  color: #64748B;
-  font-weight: 500;
 }
 
 .credentials-grid {
@@ -643,15 +481,6 @@
   color: #64748B;
 }
 
-.risk-pill {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: #047857;
-  background-color: #DCFCE7;
-  padding: 2px 7px;
-  border-radius: 9999px;
-}
-
 .score-value {
   display: flex;
   align-items: baseline;
@@ -725,126 +554,11 @@
 }
 
 /* ==========================================================================
-   C. PROBLEM AND SOLUTION
-   ========================================================================== */
-.comparison-section {
-  padding: var(--lp-space-section) 0;
-  background-color: #F8FAFC;
-}
-
-.comparison-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 24px;
-  align-items: stretch;
-}
-
-.compare-card {
-  border-radius: var(--lp-radius-panel);
-  padding: 28px;
-  border: 1px solid #E2E8F0;
-  background-color: #FFFFFF;
-}
-
-.veripass-card {
-  background: linear-gradient(180deg, #FFFFFF 0%, #F0F9FF 100%);
-  border-color: #BFDBFE;
-  box-shadow: 0 12px 30px -14px rgba(37, 99, 235, 0.16);
-}
-
-.compare-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-bottom: 14px;
-}
-
-.compare-badge {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  padding: 4px 10px;
-  border-radius: 9999px;
-}
-
-.legacy-badge {
-  background-color: #F1F5F9;
-  color: #475569;
-}
-
-.veripass-badge {
-  background-color: #DBEAFE;
-  color: #1D4ED8;
-}
-
-.compare-metric {
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.legacy-metric {
-  color: #DC2626;
-}
-
-.veripass-metric {
-  color: #059669;
-}
-
-.compare-title {
-  font-size: 20px;
-  font-weight: 700;
-  margin-bottom: 18px;
-}
-
-.compare-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.compare-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  font-size: 14.5px;
-  line-height: 1.55;
-  color: #334155;
-}
-
-.list-mark {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 800;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.mark-bad {
-  background-color: #FEE2E2;
-  color: #DC2626;
-}
-
-.mark-good {
-  background-color: #DCFCE7;
-  color: #16A34A;
-}
-
-/* ==========================================================================
-   D. KEY FEATURES (INTERACTIVE CARDS)
+   C. KEY FEATURES (INTERACTIVE CARDS)
    ========================================================================== */
 .features-section {
   padding: var(--lp-space-section) 0;
   background-color: #FFFFFF;
-  border-top: 1px solid #E2E8F0;
   border-bottom: 1px solid #E2E8F0;
 }
 
@@ -1975,6 +1689,7 @@
 }
 
 @media (max-width: 1024px) {
+
   .hero-container,
   .showcase-grid {
     grid-template-columns: 1fr;
@@ -2022,7 +1737,6 @@
     padding: 36px 0 48px 0;
   }
 
-  .comparison-grid,
   .security-grid,
   .mini-arch-stack,
   .outcome-grid {
@@ -2072,12 +1786,6 @@
   .btn {
     white-space: normal;
     text-align: center;
-  }
-
-  .sample-switcher {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    width: 100%;
   }
 
   .features-grid,
@@ -2137,7 +1845,6 @@
   }
 
   .passport-card,
-  .compare-card,
   .feature-card,
   .step-card,
   .security-card,
@@ -2174,6 +1881,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {

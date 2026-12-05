@@ -12,15 +12,11 @@ interface PassportCredentialPreview {
 }
 
 interface PassportPreviewSample {
-  tabLabel: string;
   passportId: string;
   legalName: string;
   industry: string;
   location: string;
-  badgeText: string;
   score: number;
-  riskLabel: string;
-  lastVerified: string;
   credentials: PassportCredentialPreview[];
 }
 
@@ -72,7 +68,6 @@ interface BuyerSampleSupplier {
   name: string;
   meta: string;
   score: number;
-  riskBadge: string;
   scoreClass: 'score-high' | 'score-mid';
   breakdown: {
     identity: string;
@@ -99,7 +94,6 @@ export class HomeComponent implements OnInit {
 
   quickLookupQuery = '';
   lookupError = signal<string | null>(null);
-  activeSampleIndex = signal(0);
   selectedCredIndex = signal(0);
   selectedFeatureId = signal<string>('passport');
   activeShowcaseTab = signal<ShowcaseTab>('supplier');
@@ -117,90 +111,35 @@ export class HomeComponent implements OnInit {
     certifications: true
   });
 
-  readonly statutoryRails = ['GSTN', 'CBDT PAN (NSDL)', 'MCA21', 'MSME Udyam', 'NPCI Penny Drop'];
-
-  readonly legacyProblems = [
-    'Suppliers email GST, PAN, MCA CIN, Udyam, bank proof, and ISO files separately to each new buyer.',
-    'Procurement teams cross-check portals by hand, increasing review effort and room for discrepancies.',
-    'Point-in-time checks miss expired certificates, suspended GSTINs, or changed bank details after onboarding.',
-    'Evaluation criteria vary across teams without a consistent, auditable compliance score.'
-  ];
-
-  readonly veripassSolutions = [
-    'Verify GSTIN, PAN, MCA21, Udyam, bank, and quality certificates in one supplier workspace.',
-    'Share a Business Passport via link or QR code while controlling which credential fields buyers see.',
-    'Background compliance jobs flag credentials expiring within 30 days and re-verify records every 90 days.',
-    'Compare vendors using a deterministic 0–100 Trust Score tailored to buyer verification rules.'
-  ];
-
-  readonly passportSamples: PassportPreviewSample[] = [
-    {
-      tabLabel: 'ABC Industrial (88)',
-      passportId: 'VP-IN-2026-92644',
-      legalName: 'ABC INDUSTRIAL DYNAMICS',
-      industry: 'Precision Engineering & Tooling',
-      location: 'Mumbai, Maharashtra',
-      badgeText: 'Sample Preview',
-      score: 88,
-      riskLabel: 'Low Risk',
-      lastVerified: '07 Oct 2026',
-      credentials: [
-        {
-          label: 'GSTN',
-          authority: 'Active Regular',
-          evidenceNote: 'GSTN check: Active Regular taxpayer status & filing history verified.'
-        },
-        {
-          label: 'CBDT PAN',
-          authority: 'Matched',
-          evidenceNote: 'NSDL / CBDT check: PAN validity and legal entity name matched.'
-        },
-        {
-          label: 'MCA21 / Addr',
-          authority: 'Verified',
-          evidenceNote: 'MCA21 & premises check: Corporate registration and address verified.'
-        },
-        {
-          label: 'NPCI Bank',
-          authority: 'Penny-Drop OK',
-          evidenceNote: 'NPCI penny-drop: Beneficiary account name matched against legal entity.'
-        }
-      ]
-    },
-    {
-      tabLabel: 'Axionis Mfg (82)',
-      passportId: 'VP-IN-2026-46190',
-      legalName: 'Axionis Manufacturing Pvt. Ltd.',
-      industry: 'IT & Electronic Systems',
-      location: 'Bengaluru, Karnataka',
-      badgeText: 'Sample Preview',
-      score: 82,
-      riskLabel: 'Verified',
-      lastVerified: '07 Oct 2026',
-      credentials: [
-        {
-          label: 'GSTN',
-          authority: 'Active Regular',
-          evidenceNote: 'GSTN check: Active Regular registration confirmed.'
-        },
-        {
-          label: 'CBDT PAN',
-          authority: 'Matched',
-          evidenceNote: 'NSDL / CBDT check: PAN status and entity category verified.'
-        },
-        {
-          label: 'MSME Udyam',
-          authority: 'Verified',
-          evidenceNote: 'Udyam check: MSME enterprise classification and NIC code validated.'
-        },
-        {
-          label: 'ISO 9001',
-          authority: 'Valid 2027',
-          evidenceNote: 'ISO 9001 certificate parsed via OCR with expiry tracked.'
-        }
-      ]
-    }
-  ];
+  readonly passportPreview: PassportPreviewSample = {
+    passportId: 'VP-IN-2026-92644',
+    legalName: 'ABC INDUSTRIAL DYNAMICS',
+    industry: 'Precision Engineering & Tooling',
+    location: 'Mumbai, Maharashtra',
+    score: 88,
+    credentials: [
+      {
+        label: 'GSTN',
+        authority: 'Active Regular',
+        evidenceNote: 'GSTN check: Active Regular taxpayer status & filing history verified.'
+      },
+      {
+        label: 'CBDT PAN',
+        authority: 'Matched',
+        evidenceNote: 'NSDL / CBDT check: PAN validity and legal entity name matched.'
+      },
+      {
+        label: 'MCA21 / Addr',
+        authority: 'Verified',
+        evidenceNote: 'MCA21 & premises check: Corporate registration and address verified.'
+      },
+      {
+        label: 'NPCI Bank',
+        authority: 'Penny-Drop OK',
+        evidenceNote: 'NPCI penny-drop: Beneficiary account name matched against legal entity.'
+      }
+    ]
+  };
 
   readonly features: FeatureItem[] = [
     {
@@ -209,11 +148,11 @@ export class HomeComponent implements OnInit {
       description: 'Package verified legal identity, tax registrations, and certificates into one shareable dossier with a unique Passport ID and QR code.',
       benefit: 'Eliminate repetitive document uploads across buyers.',
       showcaseTab: 'supplier',
-      actionLabel: 'Preview passport sharing'
+      actionLabel: 'Inspect passport sharing'
     },
     {
       id: 'adapters',
-      title: 'Indian Statutory Registry Adapters',
+      title: 'Registry Verification Adapters',
       description: 'Cross-check business identifiers across GSTN, CBDT PAN (NSDL), MCA21, MSME Udyam, and NPCI bank penny-drop adapters.',
       benefit: 'Replace manual portal lookups with structured evidence.',
       showcaseTab: 'compliance',
@@ -222,7 +161,7 @@ export class HomeComponent implements OnInit {
     {
       id: 'ocr',
       title: 'Document OCR & SHA-256 Vault',
-      description: 'Parse Indian statutory formats (GST REG-06, PAN, Udyam, cheques, ISO) with layout and tamper-check analysis plus SHA-256 hashing.',
+      description: 'Parse business documents (GST REG-06, PAN, Udyam, cheques, ISO) with layout and tamper-check analysis plus SHA-256 hashing.',
       benefit: 'Catch altered files and verify document integrity.',
       showcaseTab: 'compliance',
       actionLabel: 'Inspect document vault'
@@ -249,7 +188,7 @@ export class HomeComponent implements OnInit {
       description: 'Buyers search verified suppliers, compare Trust Scores side by side, manage shortlists, and track structured onboarding requests.',
       benefit: 'Keep procurement evaluations and approvals in one workspace.',
       showcaseTab: 'buyer',
-      actionLabel: 'Open buyer preview'
+      actionLabel: 'Open buyer workspace'
     }
   ];
 
@@ -294,7 +233,6 @@ export class HomeComponent implements OnInit {
       name: 'ABC INDUSTRIAL DYNAMICS',
       meta: 'Precision Engineering • Mumbai • GSTN, PAN, Bank',
       score: 88,
-      riskBadge: 'Low Risk',
       scoreClass: 'score-high',
       breakdown: {
         identity: '23 / 25',
@@ -308,7 +246,6 @@ export class HomeComponent implements OnInit {
       name: 'Axionis Manufacturing Pvt. Ltd.',
       meta: 'IT & Electronic Systems • Bengaluru • GSTN, PAN, Udyam',
       score: 82,
-      riskBadge: 'Verified',
       scoreClass: 'score-mid',
       breakdown: {
         identity: '22 / 25',
@@ -360,7 +297,7 @@ export class HomeComponent implements OnInit {
       id: 'buyers',
       role: 'Enterprise Procurement Teams',
       title: 'Standardize vendor evaluation & onboarding',
-      description: 'Discover verified Indian suppliers, compare 0–100 Trust Scores against custom organization rules, manage shortlists, and track onboarding approvals.',
+      description: 'Discover verified suppliers, compare 0–100 Trust Scores against custom organization rules, manage shortlists, and track onboarding approvals.',
       points: [
         'Compare vendors side by side with clear scores',
         'Enforce custom buyer verification profiles',
@@ -388,11 +325,11 @@ export class HomeComponent implements OnInit {
     {
       id: 1,
       question: 'What is a VeriPass Business Passport?',
-      answer: 'A Business Passport is a centralized digital profile for an Indian business. It brings together verified legal identity, statutory registrations (GSTIN, PAN, MCA CIN, Udyam), bank verification, and compliance status with a 0–100 Trust Score that can be shared with buyers via link or QR code.'
+      answer: 'A Business Passport is a centralized digital profile for a business. It brings together verified legal identity, business registrations (GSTIN, PAN, MCA CIN, Udyam), bank verification, and compliance status with a 0–100 Trust Score that can be shared with buyers via link or QR code.'
     },
     {
       id: 2,
-      question: 'Which Indian business credentials does VeriPass support?',
+      question: 'Which business credentials does VeriPass support?',
       answer: 'VeriPass supports GSTIN (GSTN), Permanent Account Number (CBDT / NSDL), MCA Certificate of Incorporation (MCA21), MSME Udyam registration, bank account beneficiary matching (NPCI penny-drop), registered address proofs, and quality certifications such as ISO 9001.'
     },
     {
@@ -417,7 +354,7 @@ export class HomeComponent implements OnInit {
     }
   ];
 
-  activePassport = computed(() => this.passportSamples[this.activeSampleIndex()] ?? this.passportSamples[0]);
+  activePassport = computed(() => this.passportPreview);
 
   activeCredentialDetail = computed(() => {
     const creds = this.activePassport().credentials;
@@ -446,7 +383,7 @@ export class HomeComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.titleService.setTitle("VERIPASS — India's Business Compliance & Vendor Identity Network");
+    this.titleService.setTitle('VERIPASS — Business Identity & Verification Network');
     this.metaService.updateTag({
       name: 'description',
       content: 'Verify GSTIN, PAN, MCA21, MSME Udyam, and NPCI bank credentials once. Share a structured Business Passport with a deterministic 0–100 Trust Score and automated expiry monitoring.'
@@ -456,28 +393,6 @@ export class HomeComponent implements OnInit {
   @HostListener('window:scroll')
   onWindowScroll(): void {
     this.showBackToTop.set(window.scrollY > 520);
-  }
-
-  selectSample(index: number): void {
-    this.activeSampleIndex.set(index);
-    this.selectedCredIndex.set(0);
-  }
-
-  onSampleTabKeydown(event: KeyboardEvent, currentIndex: number): void {
-    const count = this.passportSamples.length;
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      this.selectSample((currentIndex + 1) % count);
-    } else if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      this.selectSample((currentIndex - 1 + count) % count);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      this.selectSample(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      this.selectSample(count - 1);
-    }
   }
 
   selectCredential(index: number): void {
@@ -543,15 +458,10 @@ export class HomeComponent implements OnInit {
     this.openFaqId.update(curr => (curr === id ? null : id));
   }
 
-  fillSampleLookup(passportId: string): void {
-    this.quickLookupQuery = passportId;
-    this.lookupError.set(null);
-  }
-
   submitQuickLookup(): void {
     const query = this.quickLookupQuery.trim();
     if (!query) {
-      this.lookupError.set('Enter a Passport ID or GSTIN, or choose a sample ID below.');
+      this.lookupError.set('Enter a Passport ID or GSTIN.');
       return;
     }
     this.lookupError.set(null);
