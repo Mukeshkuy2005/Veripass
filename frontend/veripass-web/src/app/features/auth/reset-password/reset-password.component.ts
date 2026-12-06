@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { getUserFriendlyApiError } from '../../../core/services/api-error.util';
 
 @Component({
   selector: 'app-reset-password',
@@ -91,7 +92,9 @@ export class ResetPasswordComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set(err.error?.message || 'Invalid or expired password reset token.');
+        this.errorMessage.set(getUserFriendlyApiError(err, {
+          fallback: 'Invalid or expired password reset token.'
+        }));
       }
     });
   }

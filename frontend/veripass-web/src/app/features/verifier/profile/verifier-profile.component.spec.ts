@@ -163,18 +163,22 @@ describe('VerifierProfileComponent', () => {
       expect(component.formatReviewTime(0)).toBe('—');
     });
 
-    it('should display error state when profile load fails', () => {
-      mockProfileService.getProfile.and.returnValue(throwError(() => ({ error: { message: 'Database unreachable' } })));
-      
+    it('should display sanitized error state when profile load fails', () => {
+      mockProfileService.getProfile.and.returnValue(
+        throwError(() => ({ status: 500, error: { message: 'Database unreachable at /api/v1/verifier/profile' } }))
+      );
+
       component.loadProfile();
       fixture.detectChanges();
 
       expect(component.loading()).toBeFalse();
-      expect(component.error()).toBe('Database unreachable');
+      expect(component.error()).toBe('Could not load your verifier profile. Please try again.');
+      expect(component.error()).not.toContain('Database');
+      expect(component.error()).not.toContain('/api/');
 
       const el: HTMLElement = fixture.nativeElement;
       expect(el.querySelector('.error-banner')).toBeTruthy();
-      expect(el.querySelector('.error-desc')?.textContent).toContain('Database unreachable');
+      expect(el.querySelector('.error-desc')?.textContent).toContain('Could not load your verifier profile');
     });
   });
 

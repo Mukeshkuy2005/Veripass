@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { BusinessService } from '../../../core/services/business.service';
+import { getUserFriendlyApiError } from '../../../core/services/api-error.util';
 
 export type UserRoleChoice = 'BUSINESS' | 'BUYER';
 
@@ -202,8 +203,9 @@ export class SupplierRegisterComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.loading.set(false);
-        const msg = err.error?.message || (typeof err.error === 'string' ? err.error : null) || 'Registration failed. Please verify your details or use a different email.';
-        this.errorMessage.set(msg);
+        this.errorMessage.set(getUserFriendlyApiError(err, {
+          fallback: 'Registration failed. Please verify your details or use a different email.'
+        }));
       }
     });
   }

@@ -25,32 +25,9 @@
             Verify a Business
           </a>
         </div>
-
-        <!-- Quick Verification Lookup -->
-        <form class="quick-lookup-wrap" (ngSubmit)="submitQuickLookup()"
-          aria-label="Quick business verification lookup">
-          <div class="quick-lookup" [class.has-error]="lookupError()">
-            <div class="lookup-field">
-              <svg class="lookup-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"
-                aria-hidden="true">
-                <circle cx="9" cy="9" r="6" />
-                <path d="M13.5 13.5L17 17" stroke-linecap="round" />
-              </svg>
-              <input type="text" name="quickLookupQuery" [(ngModel)]="quickLookupQuery"
-                (ngModelChange)="lookupError.set(null)"
-                placeholder="Check a Passport ID or GSTIN"
-                aria-label="Enter Passport ID or GSTIN" />
-            </div>
-            <button type="submit" class="lookup-submit">Verify Now</button>
-          </div>
-
-          @if (lookupError()) {
-          <p class="lookup-error" role="alert">{{ lookupError() }}</p>
-          }
-        </form>
       </div>
 
-      <!-- Right Column: Interactive Business Passport Card -->
+      <!-- Right Column: Business Passport Card -->
       <div class="hero-visual">
         <div class="passport-frame">
           <article id="passport-preview-panel" class="passport-card" aria-label="Business Passport">
@@ -60,29 +37,6 @@
               <div class="passport-meta-row">
                 <span class="id-tag">{{ activePassport().passportId }}</span>
               </div>
-            </div>
-
-            <div class="credentials-grid" role="group" aria-label="Credentials — click to inspect check summary">
-              @for (cred of activePassport().credentials; track cred.label; let ci = $index) {
-              <button type="button" class="cred-item" [class.selected]="selectedCredIndex() === ci"
-                [attr.aria-pressed]="selectedCredIndex() === ci" (click)="selectCredential(ci)">
-                <div class="cred-text">
-                  <span class="cred-name">{{ cred.label }}</span>
-                  <span class="cred-auth">{{ cred.authority }}</span>
-                </div>
-                <span class="cred-status" aria-hidden="true">
-                  <svg class="check-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <path d="M3.5 8.5l3 3 6-6" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                </span>
-              </button>
-              }
-            </div>
-
-            <!-- Interactive Evidence Detail Bar -->
-            <div class="cred-detail-bar" aria-live="polite">
-              <span class="detail-label">{{ activeCredentialDetail().label }}:</span>
-              <span class="detail-text">{{ activeCredentialDetail().evidenceNote }}</span>
             </div>
 
             <div class="card-footer-metrics">
@@ -132,16 +86,15 @@
   <!-- C. KEY FEATURES -->
   <section id="features" class="features-section">
     <div class="container">
-      <app-vp-section-header
-        eyebrow="Key Features"
-        title="Built for business verification and B2B procurement"
-        subtitle="Select any capability below to inspect how it works inside the VeriPass platform."
-      ></app-vp-section-header>
+      <div class="features-header">
+        <h2 class="features-heading">Key Features</h2>
+        <p class="features-subtitle">Select any capability below to inspect how it works inside the VeriPass platform.</p>
+      </div>
 
       <div class="features-grid">
         @for (feat of features; track feat.id) {
         <button type="button" class="feature-card" [class.selected]="selectedFeatureId() === feat.id"
-          [attr.aria-pressed]="selectedFeatureId() === feat.id" (click)="selectFeature(feat)">
+          [attr.aria-pressed]="selectedFeatureId() === feat.id" (click)="jumpToFeatureShowcase(feat)">
           <div class="feature-top">
             <div class="feature-icon">
               @switch (feat.id) {
@@ -184,9 +137,6 @@
               }
               }
             </div>
-            @if (selectedFeatureId() === feat.id) {
-            <span class="feature-active-pill">Selected</span>
-            }
           </div>
           <h3 class="feature-title">{{ feat.title }}</h3>
           <p class="feature-desc">{{ feat.description }}</p>
@@ -197,25 +147,13 @@
         </button>
         }
       </div>
-
-      <!-- Contextual Feature Action Strip -->
-      <div class="feature-focus-bar" aria-live="polite">
-        <div class="focus-copy">
-          <span class="focus-eyebrow">Selected capability</span>
-          <strong class="focus-title">{{ selectedFeature().title }}</strong>
-          <span class="focus-benefit">&mdash; {{ selectedFeature().benefit }}</span>
-        </div>
-        <button type="button" class="btn btn-primary" (click)="jumpToFeatureShowcase(selectedFeature())">
-          {{ selectedFeature().actionLabel }} &rarr;
-        </button>
-      </div>
     </div>
   </section>
 
   <!-- E. HOW IT WORKS -->
-  <section id="how-it-works" class="how-section">
+  <section id="how-it-works" class="how-section" aria-label="How It Works">
     <div class="container">
-      <app-vp-section-header eyebrow="How It Works" title="From registration to a buyer-ready Business Passport"
+      <app-vp-section-header title="From registration to a buyer-ready Business Passport"
         subtitle="Four clear stages combining document extraction, registry checks, and compliance verifier review."></app-vp-section-header>
 
       <div class="steps-grid">
@@ -269,9 +207,9 @@
   </section>
 
   <!-- F. PRODUCT SHOWCASE -->
-  <section id="showcase" class="showcase-section">
+  <section id="showcase" class="showcase-section" aria-label="Product Showcase">
     <div class="container">
-      <app-vp-section-header eyebrow="Product Showcase" title="Inside the VeriPass workspaces"
+      <app-vp-section-header title="Inside the VeriPass workspaces"
         subtitle="Explore how suppliers manage credentials, how enterprise buyers evaluate vendors, and how background workers monitor compliance."></app-vp-section-header>
 
       <div class="showcase-shell">
@@ -280,7 +218,7 @@
             [class.active]="activeShowcaseTab() === 'supplier'"
             [attr.aria-selected]="activeShowcaseTab() === 'supplier'" aria-controls="showcase-panel-supplier"
             (click)="selectShowcaseTab('supplier')" (keydown)="onShowcaseTabKeydown($event, 'supplier')">
-            Supplier Workspace
+            Passport &amp; Sharing
           </button>
           <button type="button" role="tab" id="showcase-tab-buyer" class="showcase-tab"
             [class.active]="activeShowcaseTab() === 'buyer'" [attr.aria-selected]="activeShowcaseTab() === 'buyer'"
@@ -299,7 +237,6 @@
         @if (activeShowcaseTab() === 'supplier') {
           <div id="showcase-panel-supplier" class="showcase-grid" role="tabpanel" aria-labelledby="showcase-tab-supplier">
             <div class="showcase-info">
-              <span class="workspace-tag">Supplier Workspace</span>
               <h3 class="showcase-title">Manage documents, Trust Score, and passport sharing</h3>
               <p class="showcase-desc">
                 Suppliers track verified credentials, resolve upcoming renewal alerts, and control which fields each buyer can access through field-level share scopes.
@@ -319,7 +256,6 @@
             <div class="showcase-mockup">
               <div class="mock-header">
                 <span class="mock-title">Business Dashboard &amp; Passport Sharing</span>
-                <span class="mock-pill">Supplier Portal</span>
               </div>
 
             <div class="mock-kpis">
@@ -362,7 +298,6 @@
         @if (activeShowcaseTab() === 'buyer') {
         <div id="showcase-panel-buyer" class="showcase-grid" role="tabpanel" aria-labelledby="showcase-tab-buyer">
           <div class="showcase-info">
-            <span class="workspace-tag">Buyer Procurement Workspace</span>
             <h3 class="showcase-title">Discover, compare, and shortlist verified vendors</h3>
             <p class="showcase-desc">
               Procurement teams evaluate suppliers against custom verification profiles, compare Trust Scores side by
@@ -386,13 +321,11 @@
 
             <div class="supplier-rows">
               @for (sup of buyerSampleSuppliers; track sup.passportId) {
-              <div class="supplier-row interactive-row" [class.selected]="selectedBuyerRowId() === sup.passportId">
-                <button type="button" class="sup-select-btn"
-                  [attr.aria-pressed]="selectedBuyerRowId() === sup.passportId"
-                  (click)="selectBuyerRow(sup.passportId)">
+              <div class="supplier-row">
+                <div class="sup-info">
                   <span class="sup-name">{{ sup.name }}</span>
                   <span class="sup-meta">{{ sup.meta }}</span>
-                </button>
+                </div>
                 <div class="sup-metrics">
                   <span class="sup-score" [class]="sup.scoreClass">{{ sup.score }}</span>
                   <button type="button" class="shortlist-btn" [class.saved]="isShortlisted(sup.passportId)"
@@ -403,16 +336,6 @@
                 </div>
               </div>
               }
-            </div>
-
-            <div class="formula-strip" aria-live="polite">
-              <span class="formula-label">Score breakdown for {{ selectedBuyerSupplier().name }}:</span>
-              <span class="formula-items">
-                Identity {{ selectedBuyerSupplier().breakdown.identity }} &bull;
-                Credentials {{ selectedBuyerSupplier().breakdown.credentials }} &bull;
-                Compliance {{ selectedBuyerSupplier().breakdown.compliance }} &bull;
-                Verification {{ selectedBuyerSupplier().breakdown.verification }}
-              </span>
             </div>
           </div>
         </div>
@@ -494,9 +417,9 @@
   </section>
 
   <!-- G. TRUST AND SECURITY -->
-  <section id="security" class="security-section">
+  <section id="security" class="security-section" aria-label="Trust and Security">
     <div class="container">
-      <app-vp-section-header eyebrow="Trust &amp; Security"
+      <app-vp-section-header
         title="Practical data protection and auditability built into the platform"
         subtitle="VeriPass protects sensitive statutory identifiers with scoped sharing, masked displays, integrity hashing, and full audit logging."></app-vp-section-header>
 
@@ -551,9 +474,9 @@
   </section>
 
   <!-- H. USE CASES / TARGET AUDIENCE -->
-  <section id="use-cases" class="audience-section">
+  <section id="use-cases" class="audience-section" aria-label="Who Uses VeriPass">
     <div class="container">
-      <app-vp-section-header eyebrow="Who Uses VeriPass" title="Designed for the teams involved in B2B vendor trust"
+      <app-vp-section-header title="Designed for the teams involved in B2B vendor trust"
         subtitle="Dedicated workspaces for suppliers proving compliance, procurement teams evaluating vendors, and compliance reviewers."></app-vp-section-header>
 
       <div class="audience-grid">
@@ -582,9 +505,8 @@
               }
               }
             </div>
-            <span class="audience-role">{{ aud.role }}</span>
+            <h3 class="audience-role">{{ aud.role }}</h3>
           </div>
-          <h3 class="audience-title">{{ aud.title }}</h3>
           <p class="audience-desc">{{ aud.description }}</p>
           <ul class="audience-list">
             @for (point of aud.points; track point) {
@@ -599,9 +521,9 @@
   </section>
 
   <!-- I. FAQ -->
-  <section id="faq" class="faq-section">
+  <section id="faq" class="faq-section" aria-label="Frequently Asked Questions">
     <div class="container faq-container">
-      <app-vp-section-header eyebrow="Frequently Asked Questions" title="Common questions about VeriPass"
+      <app-vp-section-header title="Common questions about VeriPass"
         subtitle="Clear answers on how Business Passports, Trust Scores, credential checks, and data sharing work."></app-vp-section-header>
 
       <div class="faq-list">
@@ -633,7 +555,7 @@
   </section>
 
   <!-- J. FINAL CTA -->
-  <section class="final-cta-section">
+  <section class="final-cta-section" aria-label="Get Started">
     <div class="container">
       <div class="cta-banner">
         <div class="cta-copy">
@@ -646,15 +568,21 @@
         </div>
 
         <div class="cta-actions">
-          <a routerLink="/auth/register-supplier" class="btn btn-white btn-lg">
+          <a routerLink="/auth/register-supplier" class="btn btn-primary btn-lg">
             Create Business Passport
+            <svg class="btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"
+              aria-hidden="true">
+              <path d="M4 10h12M11 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
           </a>
-          <a routerLink="/auth/register-buyer" class="btn btn-outline-white btn-lg">
-            Register as Buyer
-          </a>
-          <a routerLink="/verify" class="cta-text-link">
-            Verify a Business &rarr;
-          </a>
+          <div class="cta-secondary-actions">
+            <a routerLink="/auth/register-buyer" class="btn btn-secondary btn-lg">
+              Register as Buyer
+            </a>
+            <a routerLink="/verify" class="btn btn-secondary btn-lg">
+              Verify a Business
+            </a>
+          </div>
         </div>
       </div>
     </div>

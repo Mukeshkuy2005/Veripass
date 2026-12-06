@@ -64,29 +64,6 @@
   color: #CBD5E1;
 }
 
-.sovereign-rails-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  line-height: 1.4;
-  color: #94A3B8;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 6px 12px;
-  border-radius: 12px;
-  width: fit-content;
-  max-width: 100%;
-}
-
-.sovereign-rails-pill .dot {
-  width: 6px;
-  height: 6px;
-  background: #10B981;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
 .footer-columns {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

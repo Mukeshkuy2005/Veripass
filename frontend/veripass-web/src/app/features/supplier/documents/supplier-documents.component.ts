@@ -6,6 +6,7 @@ import { BusinessService } from '../../../core/services/business.service';
 import { jsPDF } from 'jspdf';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { getUserFriendlyApiError, logSafeErrorDiagnostics } from '../../../core/services/api-error.util';
 
 export interface CredentialDoc {
   id: string;
@@ -421,15 +422,15 @@ export class SupplierDocumentsComponent implements OnInit {
         this.loadDocuments();
       },
       error: (err: any) => {
-        console.error('Failed to upload credential', err);
+        logSafeErrorDiagnostics('Failed to upload credential', err);
         this.isSubmittingCredential.set(false);
-        if (err.status === 401) {
-          this.addCredentialError.set('Your session has expired. Please sign in again.');
-        } else if (err.status === 413) {
-          this.addCredentialError.set('File is too large for the server. Maximum size is 10 MB.');
-        } else {
-          this.addCredentialError.set(err?.error?.message || 'Failed to upload document. Please check your network and try again.');
-        }
+        this.addCredentialError.set(getUserFriendlyApiError(err, {
+          statusMessages: {
+            401: 'Your session has expired. Please sign in again.',
+            413: 'File is too large for the server. Maximum size is 10 MB.'
+          },
+          fallback: 'Failed to upload document. Please check your network and try again.'
+        }));
       }
     });
   }

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { getUserFriendlyApiError } from '../../../core/services/api-error.util';
 import {
   AdminVerifierSummaryDto,
   AdminVerifierStatsDto,
@@ -153,8 +154,7 @@ export class VerifierManagementComponent implements OnInit {
       },
       error: (err) => {
         this.actionLoading.set(false);
-        const msg = err.error?.message || 'Failed to create verifier account.';
-        this.showToast(msg, 'error');
+        this.showToast(getUserFriendlyApiError(err, { fallback: 'Failed to create verifier account.' }), 'error');
       }
     });
   }
@@ -173,7 +173,7 @@ export class VerifierManagementComponent implements OnInit {
       },
       error: (err) => {
         this.actionLoading.set(false);
-        this.showToast(err.error?.message || 'Action failed.', 'error');
+        this.showToast(getUserFriendlyApiError(err, { fallback: 'Action failed.' }), 'error');
       }
     });
   }
@@ -188,7 +188,7 @@ export class VerifierManagementComponent implements OnInit {
       },
       error: (err) => {
         this.actionLoading.set(false);
-        this.showToast(err.error?.message || 'Action failed.', 'error');
+        this.showToast(getUserFriendlyApiError(err, { fallback: 'Action failed.' }), 'error');
       }
     });
   }
@@ -210,7 +210,7 @@ export class VerifierManagementComponent implements OnInit {
       },
       error: (err) => {
         this.actionLoading.set(false);
-        this.showToast(err.error?.message || 'Action failed.', 'error');
+        this.showToast(getUserFriendlyApiError(err, { fallback: 'Action failed.' }), 'error');
       }
     });
   }
@@ -232,7 +232,7 @@ export class VerifierManagementComponent implements OnInit {
       },
       error: (err) => {
         this.actionLoading.set(false);
-        this.showToast(err.error?.message || 'Action failed.', 'error');
+        this.showToast(getUserFriendlyApiError(err, { fallback: 'Action failed.' }), 'error');
       }
     });
   }
@@ -251,7 +251,7 @@ export class VerifierManagementComponent implements OnInit {
       },
       error: (err) => {
         this.actionLoading.set(false);
-        this.showToast(err.error?.message || 'Action failed.', 'error');
+        this.showToast(getUserFriendlyApiError(err, { fallback: 'Action failed.' }), 'error');
       }
     });
   }

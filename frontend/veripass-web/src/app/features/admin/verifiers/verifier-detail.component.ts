@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { getUserFriendlyApiError } from '../../../core/services/api-error.util';
 import { AdminVerifierDetailDto } from '../../../core/models/models';
 
 @Component({
@@ -66,7 +67,7 @@ export class VerifierDetailComponent implements OnInit {
       },
       error: (err) => {
         this.actionLoading.set(false);
-        this.showToast(err.error?.message || 'Status change failed.', 'error');
+        this.showToast(getUserFriendlyApiError(err, { fallback: 'Status change failed.' }), 'error');
       }
     });
   }
@@ -86,7 +87,7 @@ export class VerifierDetailComponent implements OnInit {
       },
       error: (err) => {
         this.actionLoading.set(false);
-        this.showToast(err.error?.message || 'Password reset failed.', 'error');
+        this.showToast(getUserFriendlyApiError(err, { fallback: 'Password reset failed.' }), 'error');
       }
     });
   }

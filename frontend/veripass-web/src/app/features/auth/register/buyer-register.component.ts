@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { getUserFriendlyApiError } from '../../../core/services/api-error.util';
 
 @Component({
   selector: 'app-buyer-register',
@@ -58,8 +59,9 @@ export class BuyerRegisterComponent {
       },
       error: (err) => {
         this.submitting.set(false);
-        const msg = err.error?.message || err.message || 'Registration failed. Please try again.';
-        this.errorMessage.set(msg);
+        this.errorMessage.set(getUserFriendlyApiError(err, {
+          fallback: 'Registration failed. Please try again.'
+        }));
       }
     });
   }

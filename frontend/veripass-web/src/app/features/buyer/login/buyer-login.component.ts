@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { getUserFriendlyApiError } from '../../../core/services/api-error.util';
 
 @Component({
   selector: 'app-buyer-login',
@@ -53,7 +54,10 @@ export class BuyerLoginComponent {
       },
       error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set(err.error?.message || err.message || 'Invalid email or password.');
+        this.errorMessage.set(getUserFriendlyApiError(err, {
+          statusMessages: { 401: 'Invalid email or password.' },
+          fallback: 'Invalid email or password.'
+        }));
       }
     });
   }
@@ -78,7 +82,10 @@ export class BuyerLoginComponent {
       },
       error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set(err.error?.message || err.message || 'Invalid or expired verification code.');
+        this.errorMessage.set(getUserFriendlyApiError(err, {
+          statusMessages: { 401: 'Invalid or expired verification code.' },
+          fallback: 'Invalid or expired verification code.'
+        }));
       }
     });
   }

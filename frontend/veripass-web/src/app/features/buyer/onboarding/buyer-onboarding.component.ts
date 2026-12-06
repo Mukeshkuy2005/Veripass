@@ -5,6 +5,7 @@ import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { OnboardingService } from '../../../core/services/onboarding.service';
 import { BuyerSearchService } from '../../../core/services/buyer-search.service';
 import { BuyerTrustScoreService } from '../../../core/services/buyer-trust-score.service';
+import { getUserFriendlyApiError } from '../../../core/services/api-error.util';
 import {
   OnboardingRequestSummary,
   OnboardingStatusCounts,
@@ -291,15 +292,16 @@ export class BuyerOnboardingComponent implements OnInit {
         this.isSearchingSuppliers.set(false);
         const status = err?.status ?? 0;
         this.supplierSearchErrorStatus.set(status);
-        if (status === 401) {
-          this.supplierSearchError.set('Authentication required. Please sign in again.');
-        } else if (status === 403) {
-          this.supplierSearchError.set('Access denied: buyer, verifier, or administrator permissions are required to search suppliers.');
-        } else if (status === 404) {
-          this.supplierSearchError.set('Supplier search endpoint was not found.');
-        } else {
-          this.supplierSearchError.set('Unable to search suppliers due to a service error. Please retry.');
-        }
+        this.supplierSearchError.set(getUserFriendlyApiError(err, {
+          preferBackendMessage: false,
+          statusMessages: {
+            401: 'Authentication required. Please sign in again.',
+            403: 'Access denied: buyer, verifier, or administrator permissions are required to search suppliers.',
+            404: 'Supplier search is currently unavailable.',
+            500: 'Unable to search suppliers due to a service error. Please retry.'
+          },
+          fallback: 'Unable to search suppliers due to a service error. Please retry.'
+        }));
       }
     });
   }
@@ -431,13 +433,16 @@ export class BuyerOnboardingComponent implements OnInit {
       },
       error: (err) => {
         this.isSubmitting.set(false);
-        if (err.status === 401) {
-          this.errorMsg.set('Your session has expired. Please log in again to complete onboarding.');
-        } else if (err.status === 409 || (err.error?.message && err.error.message.toLowerCase().includes('already exist'))) {
+        if (err.status === 409 || (typeof err.error?.message === 'string' && err.error.message.toLowerCase().includes('already exist'))) {
           this.errorMsg.set(`An active onboarding workflow already exists for ${sup.businessName}.`);
-        } else {
-          this.errorMsg.set(err.error?.message || 'Failed to submit onboarding request. Please verify inputs and try again.');
+          return;
         }
+        this.errorMsg.set(getUserFriendlyApiError(err, {
+          statusMessages: {
+            401: 'Your session has expired. Please log in again to complete onboarding.'
+          },
+          fallback: 'Failed to submit onboarding request. Please verify inputs and try again.'
+        }));
       }
     });
   }

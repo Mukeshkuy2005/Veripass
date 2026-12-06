@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { getUserFriendlyApiError, logSafeErrorDiagnostics } from '../../../../core/services/api-error.util';
 import {
   VerifierCaseService,
   DocumentReviewDetail,
@@ -86,15 +87,15 @@ export class DocumentReviewComponent implements OnInit {
         this.state.set('READY');
       },
       error: (err: any) => {
-        console.error('Failed to load document review:', err);
+        logSafeErrorDiagnostics('Failed to load document review', err);
         this.state.set('ERROR');
-        if (err?.status === 403) {
-          this.errorMessage.set('Access Denied: You do not have compliance officer permissions or this document is outside case scope.');
-        } else if (err?.status === 404) {
-          this.errorMessage.set(`Document or Case '${caseId}' was not found in authoritative records.`);
-        } else {
-          this.errorMessage.set(err?.error?.message || 'Unable to connect to verification document pipeline.');
-        }
+        this.errorMessage.set(getUserFriendlyApiError(err, {
+          statusMessages: {
+            403: 'Access Denied: You do not have compliance officer permissions or this document is outside case scope.',
+            404: `Document or Case '${caseId}' was not found in authoritative records.`
+          },
+          fallback: 'Unable to connect to verification document pipeline.'
+        }));
       }
     });
   }
@@ -184,8 +185,10 @@ export class DocumentReviewComponent implements OnInit {
       },
       error: (err: any) => {
         this.isDownloading.set(false);
-        console.error('Download failed:', err);
-        this.showToast('Download failed: ' + (err?.error?.message || 'Access denied or server error'));
+        logSafeErrorDiagnostics('Download failed', err);
+        this.showToast('Download failed: ' + getUserFriendlyApiError(err, {
+          fallback: 'Unable to download document right now.'
+        }));
       }
     });
   }
@@ -206,8 +209,10 @@ export class DocumentReviewComponent implements OnInit {
       },
       error: (err: any) => {
         this.isReprocessingOcr.set(false);
-        console.error('OCR reprocess failed:', err);
-        this.showToast('OCR processing failed: ' + (err?.error?.message || 'Server error'));
+        logSafeErrorDiagnostics('OCR reprocess failed', err);
+        this.showToast('OCR processing failed: ' + getUserFriendlyApiError(err, {
+          fallback: 'Unable to reprocess OCR right now.'
+        }));
       }
     });
   }
@@ -228,8 +233,10 @@ export class DocumentReviewComponent implements OnInit {
       },
       error: (err: any) => {
         this.isVerifyingIntegrity.set(false);
-        console.error('Integrity check failed:', err);
-        this.showToast('Integrity verification failed: ' + (err?.error?.message || 'Server error'));
+        logSafeErrorDiagnostics('Integrity check failed', err);
+        this.showToast('Integrity verification failed: ' + getUserFriendlyApiError(err, {
+          fallback: 'Unable to verify document integrity right now.'
+        }));
       }
     });
   }
@@ -276,7 +283,9 @@ export class DocumentReviewComponent implements OnInit {
       },
       error: (err) => {
         this.isApproving.set(false);
-        this.showToast('Could not approve this document: ' + (err?.error?.message || 'Server error'));
+        this.showToast('Could not approve this document: ' + getUserFriendlyApiError(err, {
+          fallback: 'Unable to approve this document right now.'
+        }));
       }
     });
   }

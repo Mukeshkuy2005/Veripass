@@ -137,7 +137,7 @@ describe('SupplierVerificationComponent', () => {
       component.submitAddressResolution();
 
       expect(component.isResolving()).toBeFalse();
-      expect(component.resolutionError()).toContain('Network offline');
+      expect(component.resolutionError()).toContain('check your network and try again');
     });
 
     it('prevents submission if amendment checkbox is not certified', () => {

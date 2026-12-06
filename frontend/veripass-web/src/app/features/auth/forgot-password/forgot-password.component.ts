@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { getUserFriendlyApiError } from '../../../core/services/api-error.util';
 
 @Component({
   selector: 'app-forgot-password',
@@ -73,7 +74,9 @@ export class ForgotPasswordComponent {
       },
       error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set(err.error?.message || 'Unable to process password reset request.');
+        this.errorMessage.set(getUserFriendlyApiError(err, {
+          fallback: 'Unable to process password reset request.'
+        }));
       }
     });
   }

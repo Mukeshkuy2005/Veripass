@@ -1,6 +1,7 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { Observable, tap, catchError, throwError } from 'rxjs';
 import { ApiService } from '../../../../core/services/api.service';
+import { getUserFriendlyApiError } from '../../../../core/services/api-error.util';
 import { VerifierDashboardResponse } from '../models/verifier-dashboard.model';
 
 @Injectable({
@@ -51,7 +52,9 @@ export class VerifierDashboardService {
           this.isRefreshing.set(false);
         },
         error: (err) => {
-          const errorMessage = err?.error?.message || err?.message || 'Unable to connect to verification telemetry service.';
+          const errorMessage = getUserFriendlyApiError(err, {
+            fallback: 'Unable to connect to verification telemetry service.'
+          });
           if (isInitial) {
             this.error.set(errorMessage);
           } else {

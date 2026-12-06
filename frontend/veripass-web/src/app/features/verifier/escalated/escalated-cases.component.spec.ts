@@ -274,11 +274,15 @@ describe('EscalatedCasesComponent', () => {
     expect(component.drawerOpen()).toBeFalse();
   }));
 
-  it('should handle service error gracefully and display error banner', () => {
-    mockEscalatedService.getEscalatedCases.and.returnValue(throwError(() => new Error('Server connection error')));
+  it('should handle service error gracefully and display sanitized error banner', () => {
+    mockEscalatedService.getEscalatedCases.and.returnValue(
+      throwError(() => new Error('Http failure response for http://localhost:5000/api/v1/verifier/escalated-cases: 500 Internal Server Error'))
+    );
     component.loadEscalatedCases();
 
     expect(component.loading()).toBeFalse();
-    expect(component.error()).toContain('Server connection error');
+    expect(component.error()).toBe('Could not load escalated cases. Please check your connection and try again.');
+    expect(component.error()).not.toContain('/api/');
+    expect(component.error()).not.toContain('localhost');
   });
 });

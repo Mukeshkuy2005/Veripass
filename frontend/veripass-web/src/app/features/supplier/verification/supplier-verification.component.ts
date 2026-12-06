@@ -5,6 +5,7 @@ import { RouterModule } from '@angular/router';
 import { VerificationService } from '../../../core/services/verification.service';
 import { BusinessService } from '../../../core/services/business.service';
 import { AuthService } from '../../../core/auth/auth.service';
+import { getUserFriendlyApiError, logSafeErrorDiagnostics } from '../../../core/services/api-error.util';
 import { jsPDF } from 'jspdf';
 
 export interface StatutoryCheck {
@@ -477,16 +478,16 @@ export class SupplierVerificationComponent implements OnInit {
         }, 1800);
       },
       error: (err: any) => {
-        console.error('Failed to upload address proof document', err);
+        logSafeErrorDiagnostics('Failed to upload address proof document', err);
         this.isResolving.set(false);
         this.resolutionProgress.set(null);
-        if (err.status === 401) {
-          this.resolutionError.set('Your session has expired. Please sign in again.');
-        } else if (err.status === 413) {
-          this.resolutionError.set('File is too large for the server. Maximum size is 10 MB.');
-        } else {
-          this.resolutionError.set(err?.error?.message || 'Failed to upload address proof. Please check your network and try again.');
-        }
+        this.resolutionError.set(getUserFriendlyApiError(err, {
+          statusMessages: {
+            401: 'Your session has expired. Please sign in again.',
+            413: 'File is too large for the server. Maximum size is 10 MB.'
+          },
+          fallback: 'Failed to upload address proof. Please check your network and try again.'
+        }));
       }
     });
   }

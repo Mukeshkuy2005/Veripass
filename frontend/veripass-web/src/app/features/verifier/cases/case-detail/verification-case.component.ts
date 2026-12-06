@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { getUserFriendlyApiError } from '../../../../core/services/api-error.util';
 import {
   VerifierCaseService,
   VerificationCase,
@@ -171,7 +172,9 @@ export class VerificationCaseComponent implements OnInit {
         if (fallback) {
           this.currentCase.set(fallback);
         } else {
-          this.loadError.set(err?.error?.message || 'Unable to load authoritative verification case.');
+          this.loadError.set(getUserFriendlyApiError(err, {
+            fallback: 'Unable to load authoritative verification case.'
+          }));
         }
       }
     });
@@ -243,7 +246,9 @@ export class VerificationCaseComponent implements OnInit {
       },
       error: (err) => {
         this.isVerifyingSource.set(false);
-        this.actionError.set(err?.error?.message || 'Failed to query sovereign registry.');
+        this.actionError.set(getUserFriendlyApiError(err, {
+          fallback: 'Failed to query sovereign registry.'
+        }));
       }
     });
   }
@@ -424,7 +429,9 @@ export class VerificationCaseComponent implements OnInit {
   }
 
   private handleConcurrencyOrError(err: any, caseId: string): void {
-    const msg = err?.error?.message || err?.message || 'The verification action could not be completed.';
+    const msg = getUserFriendlyApiError(err, {
+      fallback: 'The verification action could not be completed.'
+    });
     this.actionError.set(msg);
     if (msg.includes('modified') || msg.includes('concurrency') || msg.includes('another user')) {
       setTimeout(() => {

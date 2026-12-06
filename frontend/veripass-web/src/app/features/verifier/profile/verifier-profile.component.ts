@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { VerifierProfileService } from '../../../core/services/verifier-profile.service';
 import { AuthService } from '../../../core/auth/auth.service';
+import { getUserFriendlyApiError } from '../../../core/services/api-error.util';
 import {
   VerifierProfileResponse,
   VerifierSession,
@@ -99,7 +100,9 @@ export class VerifierProfileComponent implements OnInit {
         this.loading.set(false);
       },
       error: (err) => {
-        this.error.set(err?.error?.message || 'Could not load your verifier profile. Please try again.');
+        this.error.set(getUserFriendlyApiError(err, {
+          fallback: 'Could not load your verifier profile. Please try again.'
+        }));
         this.loading.set(false);
       }
     });

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using VeriPass.Application.Common.Interfaces;
 using VeriPass.Domain.Common;
 using VeriPass.Domain.Entities;
@@ -262,10 +263,14 @@ public record GetBuyerTrustScoreQuery(Guid BuyerOrganizationId, Guid SupplierBus
 public class GetBuyerTrustScoreQueryHandler : IRequestHandler<GetBuyerTrustScoreQuery, Result<BuyerTrustScoreDto>>
 {
     private readonly IBuyerTrustScoreService _buyerTrustScoreService;
+    private readonly ILogger<GetBuyerTrustScoreQueryHandler>? _logger;
 
-    public GetBuyerTrustScoreQueryHandler(IBuyerTrustScoreService buyerTrustScoreService)
+    public GetBuyerTrustScoreQueryHandler(
+        IBuyerTrustScoreService buyerTrustScoreService,
+        ILogger<GetBuyerTrustScoreQueryHandler>? logger = null)
     {
         _buyerTrustScoreService = buyerTrustScoreService;
+        _logger = logger;
     }
 
     public async Task<Result<BuyerTrustScoreDto>> Handle(GetBuyerTrustScoreQuery request, CancellationToken cancellationToken)
@@ -275,9 +280,18 @@ public class GetBuyerTrustScoreQueryHandler : IRequestHandler<GetBuyerTrustScore
             var score = await _buyerTrustScoreService.GetLatestScoreAsync(request.BuyerOrganizationId, request.SupplierBusinessId, cancellationToken);
             return Result<BuyerTrustScoreDto>.Success(score);
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (KeyNotFoundException)
+        {
+            return Result<BuyerTrustScoreDto>.Failure("Trust score record was not found for this supplier.");
+        }
         catch (Exception ex)
         {
-            return Result<BuyerTrustScoreDto>.Failure(ex.Message);
+            _logger?.LogError(ex, "Failed to retrieve buyer trust score for supplier {SupplierId}", request.SupplierBusinessId);
+            return Result<BuyerTrustScoreDto>.Failure("Unable to retrieve trust score at this time.");
         }
     }
 }

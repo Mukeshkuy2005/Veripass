@@ -1,6 +1,7 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../auth/auth.service';
+import { getUserFriendlyApiError } from './api-error.util';
 
 export interface BuyerSupplier {
   id: string;
@@ -226,15 +227,16 @@ export class BuyerSearchService {
         this.suppliers.set([]);
         const status = err?.status ?? 0;
         this.errorStatus.set(status);
-        if (status === 401) {
-          this.errorMessage.set('Authentication required. Please sign in to access the supplier directory.');
-        } else if (status === 403) {
-          this.errorMessage.set('Access denied: your account role is not authorized to view the supplier directory.');
-        } else if (status === 404) {
-          this.errorMessage.set('The requested supplier directory endpoint was not found.');
-        } else {
-          this.errorMessage.set('Unable to load the supplier directory due to a service error. Please try again.');
-        }
+        this.errorMessage.set(getUserFriendlyApiError(err, {
+          preferBackendMessage: false,
+          statusMessages: {
+            401: 'Authentication required. Please sign in to access the supplier directory.',
+            403: 'Access denied: your account role is not authorized to view the supplier directory.',
+            404: 'The requested supplier directory could not be found.',
+            500: 'Unable to load the supplier directory due to a service error. Please try again.'
+          },
+          fallback: 'Unable to load the supplier directory due to a service error. Please try again.'
+        }));
       }
     });
   }

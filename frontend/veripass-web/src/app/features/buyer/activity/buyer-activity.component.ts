@@ -5,6 +5,7 @@ import { RouterModule } from '@angular/router';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { BuyerActivityService } from './services/buyer-activity.service';
+import { getUserFriendlyApiError } from '../../../core/services/api-error.util';
 import {
   BuyerActivityDetail,
   BuyerActivityFilterState,
@@ -155,7 +156,9 @@ export class BuyerActivityComponent implements OnInit, OnDestroy {
       error: err => {
         this.isLoading.set(false);
         this.isError.set(true);
-        this.errorMessage.set(err?.error?.message || 'Unable to load audit activity. Please check network connection.');
+        this.errorMessage.set(getUserFriendlyApiError(err, {
+          fallback: 'Unable to load audit activity. Please check your network connection.'
+        }));
       }
     });
   }

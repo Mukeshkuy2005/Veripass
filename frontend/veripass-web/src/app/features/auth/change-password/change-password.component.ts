@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { getUserFriendlyApiError } from '../../../core/services/api-error.util';
 
 @Component({
   selector: 'app-change-password',
@@ -76,8 +77,9 @@ export class ChangePasswordComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        const msg = err.error?.message || err.message || 'Failed to change password. Please check your current password.';
-        this.errorMessage.set(msg);
+        this.errorMessage.set(getUserFriendlyApiError(err, {
+          fallback: 'Failed to change password. Please check your current password.'
+        }));
       }
     });
   }

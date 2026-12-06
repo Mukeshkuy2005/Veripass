@@ -1,15 +1,8 @@
 import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { Meta, Title } from '@angular/platform-browser';
-import { Router, RouterModule } from '@angular/router';
+import { RouterModule } from '@angular/router';
 import { VpSectionHeaderComponent } from '../../../shared/components/vp-section-header/vp-section-header.component';
-
-interface PassportCredentialPreview {
-  label: string;
-  authority: string;
-  evidenceNote: string;
-}
 
 interface PassportPreviewSample {
   passportId: string;
@@ -17,7 +10,6 @@ interface PassportPreviewSample {
   industry: string;
   location: string;
   score: number;
-  credentials: PassportCredentialPreview[];
 }
 
 interface FeatureItem {
@@ -26,7 +18,6 @@ interface FeatureItem {
   description: string;
   benefit: string;
   showcaseTab: ShowcaseTab;
-  actionLabel: string;
 }
 
 interface WorkflowStep {
@@ -50,7 +41,6 @@ interface SecurityPillar {
 interface AudienceCard {
   id: 'suppliers' | 'buyers' | 'compliance';
   role: string;
-  title: string;
   description: string;
   points: string[];
   ctaLabel: string;
@@ -69,12 +59,6 @@ interface BuyerSampleSupplier {
   meta: string;
   score: number;
   scoreClass: 'score-high' | 'score-mid';
-  breakdown: {
-    identity: string;
-    credentials: string;
-    compliance: string;
-    verification: string;
-  };
 }
 
 type ShowcaseTab = 'supplier' | 'buyer' | 'compliance';
@@ -83,21 +67,16 @@ type CompliancePreviewState = 'valid' | 'warning';
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, VpSectionHeaderComponent],
+  imports: [CommonModule, RouterModule, VpSectionHeaderComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.css'
 })
 export class HomeComponent implements OnInit {
-  private router = inject(Router);
   private titleService = inject(Title);
   private metaService = inject(Meta);
 
-  quickLookupQuery = '';
-  lookupError = signal<string | null>(null);
-  selectedCredIndex = signal(0);
   selectedFeatureId = signal<string>('passport');
   activeShowcaseTab = signal<ShowcaseTab>('supplier');
-  selectedBuyerRowId = signal<string>('VP-IN-2026-92644');
   shortlistedIds = signal<string[]>(['VP-IN-2026-92644']);
   compliancePreviewState = signal<CompliancePreviewState>('valid');
   openFaqId = signal<number | null>(1);
@@ -116,29 +95,7 @@ export class HomeComponent implements OnInit {
     legalName: 'ABC INDUSTRIAL DYNAMICS',
     industry: 'Precision Engineering & Tooling',
     location: 'Mumbai, Maharashtra',
-    score: 88,
-    credentials: [
-      {
-        label: 'GSTN',
-        authority: 'Active Regular',
-        evidenceNote: 'GSTN check: Active Regular taxpayer status & filing history verified.'
-      },
-      {
-        label: 'CBDT PAN',
-        authority: 'Matched',
-        evidenceNote: 'NSDL / CBDT check: PAN validity and legal entity name matched.'
-      },
-      {
-        label: 'MCA21 / Addr',
-        authority: 'Verified',
-        evidenceNote: 'MCA21 & premises check: Corporate registration and address verified.'
-      },
-      {
-        label: 'NPCI Bank',
-        authority: 'Penny-Drop OK',
-        evidenceNote: 'NPCI penny-drop: Beneficiary account name matched against legal entity.'
-      }
-    ]
+    score: 88
   };
 
   readonly features: FeatureItem[] = [
@@ -147,48 +104,42 @@ export class HomeComponent implements OnInit {
       title: 'Portable Business Passport & QR',
       description: 'Package verified legal identity, tax registrations, and certificates into one shareable dossier with a unique Passport ID and QR code.',
       benefit: 'Eliminate repetitive document uploads across buyers.',
-      showcaseTab: 'supplier',
-      actionLabel: 'Inspect passport sharing'
+      showcaseTab: 'supplier'
     },
     {
       id: 'adapters',
       title: 'Registry Verification Adapters',
       description: 'Cross-check business identifiers across GSTN, CBDT PAN (NSDL), MCA21, MSME Udyam, and NPCI bank penny-drop adapters.',
       benefit: 'Replace manual portal lookups with structured evidence.',
-      showcaseTab: 'compliance',
-      actionLabel: 'See verification flow'
+      showcaseTab: 'compliance'
     },
     {
       id: 'ocr',
       title: 'Document OCR & SHA-256 Vault',
       description: 'Parse business documents (GST REG-06, PAN, Udyam, cheques, ISO) with layout and tamper-check analysis plus SHA-256 hashing.',
       benefit: 'Catch altered files and verify document integrity.',
-      showcaseTab: 'compliance',
-      actionLabel: 'Inspect document vault'
+      showcaseTab: 'compliance'
     },
     {
       id: 'score',
       title: 'Deterministic 0–100 Trust Score',
       description: 'Compute a transparent score across Identity (25%), Credentials (25%), Compliance (20%), Verification (20%), and Risk Deductions.',
       benefit: 'Evaluate vendors with consistent, explainable criteria.',
-      showcaseTab: 'buyer',
-      actionLabel: 'Explore Trust Score matrix'
+      showcaseTab: 'buyer'
     },
     {
       id: 'monitoring',
       title: 'Automated Expiry & Re-Checks',
       description: 'Background compliance workers detect credentials within 30 days of expiry and re-verify active records on a 90-day cycle.',
       benefit: 'Spot lapsed certificates before compliance gaps occur.',
-      showcaseTab: 'compliance',
-      actionLabel: 'Preview monitoring states'
+      showcaseTab: 'compliance'
     },
     {
       id: 'buyer-tools',
       title: 'Supplier Discovery & Onboarding',
       description: 'Buyers search verified suppliers, compare Trust Scores side by side, manage shortlists, and track structured onboarding requests.',
       benefit: 'Keep procurement evaluations and approvals in one workspace.',
-      showcaseTab: 'buyer',
-      actionLabel: 'Open buyer workspace'
+      showcaseTab: 'buyer'
     }
   ];
 
@@ -233,26 +184,14 @@ export class HomeComponent implements OnInit {
       name: 'ABC INDUSTRIAL DYNAMICS',
       meta: 'Precision Engineering • Mumbai • GSTN, PAN, Bank',
       score: 88,
-      scoreClass: 'score-high',
-      breakdown: {
-        identity: '23 / 25',
-        credentials: '22 / 25',
-        compliance: '18 / 20',
-        verification: '25 / 30 (incl. 0 risk deductions)'
-      }
+      scoreClass: 'score-high'
     },
     {
       passportId: 'VP-IN-2026-46190',
       name: 'Axionis Manufacturing Pvt. Ltd.',
       meta: 'IT & Electronic Systems • Bengaluru • GSTN, PAN, Udyam',
       score: 82,
-      scoreClass: 'score-mid',
-      breakdown: {
-        identity: '22 / 25',
-        credentials: '20 / 25',
-        compliance: '17 / 20',
-        verification: '23 / 30 (0 risk deductions)'
-      }
+      scoreClass: 'score-mid'
     }
   ];
 
@@ -283,7 +222,6 @@ export class HomeComponent implements OnInit {
     {
       id: 'suppliers',
       role: 'Suppliers & Manufacturers',
-      title: 'Prove compliance once and share everywhere',
       description: 'Centralize GST, PAN, MCA, Udyam, bank proof, and ISO certificates in a single passport instead of filling out repetitive buyer onboarding forms.',
       points: [
         'Maintain one verified statutory profile',
@@ -296,7 +234,6 @@ export class HomeComponent implements OnInit {
     {
       id: 'buyers',
       role: 'Enterprise Procurement Teams',
-      title: 'Standardize vendor evaluation & onboarding',
       description: 'Discover verified suppliers, compare 0–100 Trust Scores against custom organization rules, manage shortlists, and track onboarding approvals.',
       points: [
         'Compare vendors side by side with clear scores',
@@ -309,7 +246,6 @@ export class HomeComponent implements OnInit {
     {
       id: 'compliance',
       role: 'Compliance & Verification Teams',
-      title: 'Review evidence with clear audit trails',
       description: 'Examine OCR-extracted fields against statutory adapter checks, resolve escalated cases and disputes, and monitor 30-day expiry alerts.',
       points: [
         'Inspect structured OCR and registry outputs',
@@ -356,15 +292,6 @@ export class HomeComponent implements OnInit {
 
   activePassport = computed(() => this.passportPreview);
 
-  activeCredentialDetail = computed(() => {
-    const creds = this.activePassport().credentials;
-    return creds[this.selectedCredIndex()] ?? creds[0];
-  });
-
-  selectedFeature = computed(() => {
-    return this.features.find(f => f.id === this.selectedFeatureId()) ?? this.features[0];
-  });
-
   sharedFieldSummary = computed(() => {
     const scope = this.shareScope();
     const shared = this.shareScopeOptions.filter(opt => scope[opt.key]).map(opt => opt.label);
@@ -373,13 +300,6 @@ export class HomeComponent implements OnInit {
       total: this.shareScopeOptions.length,
       text: shared.length > 0 ? shared.join(', ') : 'None selected'
     };
-  });
-
-  selectedBuyerSupplier = computed(() => {
-    return (
-      this.buyerSampleSuppliers.find(s => s.passportId === this.selectedBuyerRowId()) ??
-      this.buyerSampleSuppliers[0]
-    );
   });
 
   ngOnInit(): void {
@@ -393,14 +313,6 @@ export class HomeComponent implements OnInit {
   @HostListener('window:scroll')
   onWindowScroll(): void {
     this.showBackToTop.set(window.scrollY > 520);
-  }
-
-  selectCredential(index: number): void {
-    this.selectedCredIndex.set(index);
-  }
-
-  selectFeature(feature: FeatureItem): void {
-    this.selectedFeatureId.set(feature.id);
   }
 
   jumpToFeatureShowcase(feature: FeatureItem): void {
@@ -435,10 +347,6 @@ export class HomeComponent implements OnInit {
     this.shareScope.update(scope => ({ ...scope, [key]: !scope[key] }));
   }
 
-  selectBuyerRow(passportId: string): void {
-    this.selectedBuyerRowId.set(passportId);
-  }
-
   toggleShortlist(passportId: string, event: Event): void {
     event.stopPropagation();
     this.shortlistedIds.update(ids =>
@@ -456,16 +364,6 @@ export class HomeComponent implements OnInit {
 
   toggleFaq(id: number): void {
     this.openFaqId.update(curr => (curr === id ? null : id));
-  }
-
-  submitQuickLookup(): void {
-    const query = this.quickLookupQuery.trim();
-    if (!query) {
-      this.lookupError.set('Enter a Passport ID or GSTIN.');
-      return;
-    }
-    this.lookupError.set(null);
-    this.router.navigate(['/verify'], { queryParams: { id: query } });
   }
 
   scrollToTop(): void {

@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, tap, catchError, throwError } from 'rxjs';
 import { ApiService } from '../../../../core/services/api.service';
+import { getUserFriendlyApiError } from '../../../../core/services/api-error.util';
 import {
   VerificationQueueResponse,
   VerificationQueueFilterParams,
@@ -78,8 +79,9 @@ export class VerificationQueueService {
         },
         error: err => {
           this.loading.set(false);
-          const errorMsg = err?.error?.message || 'Unable to connect to verification queue service. Please try again.';
-          this.error.set(errorMsg);
+          this.error.set(getUserFriendlyApiError(err, {
+            fallback: 'Unable to connect to verification queue service. Please try again.'
+          }));
         }
       }),
       catchError(err => throwError(() => err))

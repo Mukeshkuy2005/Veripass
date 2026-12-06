@@ -9,6 +9,7 @@ import {
   EscalatedCaseDetail
 } from '../../../core/services/verifier-escalated.service';
 import { formatIstDateTime, formatRelativeTime } from '../../../core/utils/ist-date-formatter';
+import { getUserFriendlyApiError } from '../../../core/services/api-error.util';
 
 type TabView = 'all' | 'mine' | 'unassigned';
 
@@ -131,8 +132,9 @@ export class EscalatedCasesComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.loading.set(false);
-        const msg = err?.error?.message || err?.message || 'Could not load escalated cases. Please check backend connection.';
-        this.error.set(msg);
+        this.error.set(getUserFriendlyApiError(err, {
+          fallback: 'Could not load escalated cases. Please check your connection and try again.'
+        }));
       }
     });
   }
@@ -183,7 +185,9 @@ export class EscalatedCasesComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.detailLoading.set(false);
-        this.detailError.set(err?.error?.message || 'Could not load case details.');
+        this.detailError.set(getUserFriendlyApiError(err, {
+          fallback: 'Could not load case details.'
+        }));
       }
     });
   }
@@ -225,8 +229,9 @@ export class EscalatedCasesComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.actionSubmitting.set(false);
-        const msg = err?.error?.message || 'Could not claim this case. It may have already been assigned or updated.';
-        this.actionErrorMessage.set(msg);
+        this.actionErrorMessage.set(getUserFriendlyApiError(err, {
+          fallback: 'Could not claim this case. It may have already been assigned or updated.'
+        }));
         this.loadEscalatedCases();
       }
     });
@@ -250,8 +255,9 @@ export class EscalatedCasesComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.actionSubmitting.set(false);
-        const msg = err?.error?.message || 'Could not approve this case. The case may have changed or you may no longer have permission.';
-        this.actionErrorMessage.set(msg);
+        this.actionErrorMessage.set(getUserFriendlyApiError(err, {
+          fallback: 'Could not approve this case. The case may have changed or you may no longer have permission.'
+        }));
         this.loadEscalatedCases();
       }
     });
@@ -296,8 +302,9 @@ export class EscalatedCasesComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.actionSubmitting.set(false);
-          const msg = err?.error?.message || 'Could not reject this case. The case may have changed or already been resolved.';
-          this.modalReasonError.set(msg);
+          this.modalReasonError.set(getUserFriendlyApiError(err, {
+            fallback: 'Could not reject this case. The case may have changed or already been resolved.'
+          }));
           this.loadEscalatedCases();
         }
       });
@@ -314,8 +321,9 @@ export class EscalatedCasesComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.actionSubmitting.set(false);
-          const msg = err?.error?.message || 'Could not return this case. The case may have changed or already been resolved.';
-          this.modalReasonError.set(msg);
+          this.modalReasonError.set(getUserFriendlyApiError(err, {
+            fallback: 'Could not return this case. The case may have changed or already been resolved.'
+          }));
           this.loadEscalatedCases();
         }
       });

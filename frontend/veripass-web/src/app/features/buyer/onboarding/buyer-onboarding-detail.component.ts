@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
 import { OnboardingService } from '../../../core/services/onboarding.service';
+import { getUserFriendlyApiError, logSafeErrorDiagnostics } from '../../../core/services/api-error.util';
 import {
   OnboardingRequestDetail,
   OnboardingRequestRequirement
@@ -134,9 +135,9 @@ export class BuyerOnboardingDetailComponent implements OnInit {
         this.loadDetail(d.id);
       },
       error: (err) => {
-        console.error('Approval failed', err);
+        logSafeErrorDiagnostics('Approval failed', err);
         this.isApproving.set(false);
-        this.errorMsg.set(err.error?.message || 'Approval could not be completed.');
+        this.errorMsg.set(getUserFriendlyApiError(err, { fallback: 'Approval could not be completed.' }));
       }
     });
   }
@@ -163,9 +164,9 @@ export class BuyerOnboardingDetailComponent implements OnInit {
         this.loadDetail(d.id);
       },
       error: (err) => {
-        console.error('Rejection failed', err);
+        logSafeErrorDiagnostics('Rejection failed', err);
         this.isRejecting.set(false);
-        this.errorMsg.set(err.error?.message || 'Rejection could not be completed.');
+        this.errorMsg.set(getUserFriendlyApiError(err, { fallback: 'Rejection could not be completed.' }));
       }
     });
   }
@@ -181,7 +182,7 @@ export class BuyerOnboardingDetailComponent implements OnInit {
         setTimeout(() => this.successMsg.set(null), 3000);
       },
       error: (err) => {
-        console.error('Reminder failed', err);
+        logSafeErrorDiagnostics('Reminder failed', err);
         this.isReminding.set(false);
       }
     });
@@ -197,8 +198,8 @@ export class BuyerOnboardingDetailComponent implements OnInit {
         this.loadDetail(d.id);
       },
       error: (err) => {
-        console.error('Withdrawal failed', err);
-        this.errorMsg.set(err.error?.message || 'Unable to withdraw request.');
+        logSafeErrorDiagnostics('Withdrawal failed', err);
+        this.errorMsg.set(getUserFriendlyApiError(err, { fallback: 'Unable to withdraw request.' }));
       }
     });
   }

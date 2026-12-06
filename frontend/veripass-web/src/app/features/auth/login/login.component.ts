@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { getUserFriendlyApiError } from '../../../core/services/api-error.util';
 
 export type LoginPersona = 'BUYER' | 'SUPPLIER' | 'ADMIN';
 
@@ -105,11 +106,13 @@ export class LoginComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        let msg = err.error?.message || err.error?.detail || err.message || 'Invalid email or password.';
-        if (err.status === 0) {
-          msg = 'Unable to connect to the backend server (http://localhost:5000). Please ensure the backend is running.';
-        }
-        this.errorMessage.set(msg);
+        this.errorMessage.set(getUserFriendlyApiError(err, {
+          statusMessages: {
+            0: 'Unable to reach the sign-in service. Please check your connection and try again.',
+            401: 'Invalid email or password.'
+          },
+          fallback: 'Invalid email or password.'
+        }));
       }
     });
   }
@@ -175,8 +178,12 @@ export class LoginComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        const msg = err.error?.message || err.message || 'Invalid or expired verification code. Please check your Gmail or request a new code.';
-        this.errorMessage.set(msg);
+        this.errorMessage.set(getUserFriendlyApiError(err, {
+          statusMessages: {
+            401: 'Invalid or expired verification code. Please check your inbox or request a new code.'
+          },
+          fallback: 'Invalid or expired verification code. Please check your inbox or request a new code.'
+        }));
       }
     });
   }
@@ -192,8 +199,9 @@ export class LoginComponent implements OnInit {
         // Otp sent
       },
       error: (err) => {
-        const msg = err.error?.message || 'Failed to resend code to Gmail.';
-        this.errorMessage.set(msg);
+        this.errorMessage.set(getUserFriendlyApiError(err, {
+          fallback: 'Failed to resend verification code. Please try again.'
+        }));
       }
     });
   }

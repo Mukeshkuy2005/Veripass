@@ -6,6 +6,7 @@ import * as QRCode from 'qrcode';
 import { BusinessService } from '../../../core/services/business.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ApiService } from '../../../core/services/api.service';
+import { getUserFriendlyApiError, logSafeErrorDiagnostics } from '../../../core/services/api-error.util';
 import {
   NotificationPreferencesDto,
   NotificationCategoryPreference,
@@ -308,8 +309,9 @@ export class SupplierSettingsComponent implements OnInit {
       },
       error: (err) => {
         this.passwordLoading.set(false);
-        const msg = err.error?.message || err.message || 'Failed to change password. Please check your current password.';
-        this.passwordError.set(msg);
+        this.passwordError.set(getUserFriendlyApiError(err, {
+          fallback: 'Failed to change password. Please check your current password.'
+        }));
       }
     });
   }
@@ -351,7 +353,9 @@ export class SupplierSettingsComponent implements OnInit {
       },
       error: (err) => {
         this.mfaLoading.set(false);
-        this.mfaError.set(err.error?.message || 'Failed to update MFA settings.');
+        this.mfaError.set(getUserFriendlyApiError(err, {
+          fallback: 'Failed to update MFA settings.'
+        }));
       }
     });
   }
@@ -375,7 +379,9 @@ export class SupplierSettingsComponent implements OnInit {
       },
       error: (err) => {
         this.sendingGmailOtp.set(false);
-        this.mfaError.set(err.error?.message || 'Failed to dispatch verification code.');
+        this.mfaError.set(getUserFriendlyApiError(err, {
+          fallback: 'Failed to dispatch verification code.'
+        }));
       }
     });
   }
@@ -539,9 +545,11 @@ export class SupplierSettingsComponent implements OnInit {
         setTimeout(() => this.notifPrefsSaved.set(false), 5000);
       },
       error: (err) => {
-        console.error('Failed to save notification preferences', err);
+        logSafeErrorDiagnostics('Failed to save notification preferences', err);
         this.savingNotifPrefs.set(false);
-        this.notifPrefsError.set(err?.error?.message || 'Failed to persist preferences. Please try again.');
+        this.notifPrefsError.set(getUserFriendlyApiError(err, {
+          fallback: 'Failed to persist preferences. Please try again.'
+        }));
         setTimeout(() => this.notifPrefsError.set(null), 5000);
       }
     });
@@ -868,9 +876,11 @@ export class SupplierSettingsComponent implements OnInit {
         setTimeout(() => this.privacySaved.set(false), 5000);
       },
       error: (err) => {
-        console.error('Failed to save privacy settings', err);
+        logSafeErrorDiagnostics('Failed to save privacy settings', err);
         this.savingPrivacy.set(false);
-        this.privacyError.set(err?.error?.message || 'Failed to persist privacy settings. Please try again.');
+        this.privacyError.set(getUserFriendlyApiError(err, {
+          fallback: 'Failed to persist privacy settings. Please try again.'
+        }));
         setTimeout(() => this.privacyError.set(null), 5000);
       }
     });
